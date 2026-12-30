@@ -10,8 +10,11 @@ document.addEventListener("DOMContentLoaded", () => {
   let selectedRole = "student";
   let currentModel = null;
   let enrichedStudents = [];
+  let selfMarksRaw = [];
+  let enrichedSelfMarks = [];
   let clusterGroups = {};
   let editingStudentId = null;
+  let editingSelfMarkId = null;
   let teacherChatInitialized = false;
   let studentChatInitialized = false;
   let toastTimer = null;
@@ -149,6 +152,30 @@ document.addEventListener("DOMContentLoaded", () => {
   const stuBars = document.getElementById("stuBars");
   const stuReasons = document.getElementById("stuReasons");
   const stuTips = document.getElementById("stuTips");
+  const stuSelfSummarySection = document.getElementById("stuSelfSummarySection");
+  const stuSelfCountPill = document.getElementById("stuSelfCountPill");
+  const stuSelfSummaryGrid = document.getElementById("stuSelfSummaryGrid");
+
+  // --- Student Self-Check Marks Form & Table ---
+  const stuMarksForm = document.getElementById("stuMarksForm");
+  const stuMarksFormHeading = document.getElementById("stuMarksFormHeading");
+  const stuMarkIdInput = document.getElementById("stuMarkId");
+  const stuSubjectNameInput = document.getElementById("stuSubjectName");
+  const stuAttendanceInput = document.getElementById("stuAttendance");
+  const stuAssignmentInput = document.getElementById("stuAssignment");
+  const stuQuizInput = document.getElementById("stuQuiz");
+  const stuMidtermInput = document.getElementById("stuMidterm");
+  const stuStudyHoursInput = document.getElementById("stuStudyHours");
+  const stuActualFinalInput = document.getElementById("stuActualFinal");
+  const stuPreviewScore = document.getElementById("stuPreviewScore");
+  const stuPreviewGrade = document.getElementById("stuPreviewGrade");
+  const stuPreviewRisk = document.getElementById("stuPreviewRisk");
+  const stuMarksError = document.getElementById("stuMarksError");
+  const stuSaveMarkBtn = document.getElementById("stuSaveMarkBtn");
+  const stuCancelMarkEditBtn = document.getElementById("stuCancelMarkEditBtn");
+  const stuMarksAvgPill = document.getElementById("stuMarksAvgPill");
+  const stuMarksTableBody = document.getElementById("stuMarksTableBody");
+  const stuMarksEmptyState = document.getElementById("stuMarksEmptyState");
 
   const stuSimAtt = document.getElementById("stuSimAtt");
   const stuSimAssign = document.getElementById("stuSimAssign");
@@ -173,6 +200,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // --- Modal & Toast ---
   const insightModal = document.getElementById("insightModal");
   const closeModalBtn = document.getElementById("closeModalBtn");
+  const modalBackdropTag = insightModal.querySelector(".modal-tag");
   const modalTitle = document.getElementById("modalTitle");
   const modalSubtitle = document.getElementById("modalSubtitle");
   const modalScoreLabel = document.getElementById("modalScoreLabel");
@@ -355,13 +383,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
       showOnlyView("student");
       switchStudentTab("overview");
+      selfMarksRaw = loadSelfMarks(getActiveStudentOwnerKey());
+      resetSelfMarkForm();
       refreshDataPipeline();
       if (!studentChatInitialized) {
         stuChatLog.innerHTML = "";
         appendChatMessage(
           stuChatLog,
           "bot",
-          "Hi! Ask me about your score, grade, attendance, risk status, or study plan."
+          "Hi! Check your subject marks in 'Marks & Grades', then ask me about your score, checked subjects, attendance, risk status, or study plan."
         );
         studentChatInitialized = true;
       }
@@ -633,6 +663,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const student = enrichedStudents.find((s) => s.id === studentId);
     if (!student) return;
 
+    modalBackdropTag.textContent = "Student Report";
     modalTitle.textContent = student.name;
     modalSubtitle.textContent = `${student.rollNo} · Sem ${student.semester} · ${student.studyHours} study hrs/wk`;
     modalScoreLabel.textContent = student.actualScore !== null ? "Actual Final" : "Estimated Final";
@@ -718,8 +749,14 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // =========================================================
-  // STUDENT DASHBOARD (PRIVACY-SCOPED PERSONAL VIEW)
+  // STUDENT DASHBOARD (PRIVACY-SCOPED PERSONAL VIEW + SELF-CHECK)
   // =========================================================
+  function getActiveStudentOwnerKey() {
+    if (!activeSession || activeSession.role !== "student") return null;
+    if (activeSession.isDemo) return "demo-student";
+    return (activeSession.rollNo || "").trim().toLowerCase() || null;
+  }
+
   function getActiveStudentProfile() {
     if (!activeSession || activeSession.role !== "student" || activeSession.isDemo) {
       return null;
@@ -728,19 +765,222 @@ document.addEventListener("DOMContentLoaded", () => {
     return enrichedStudents.find((s) => s.rollNo.trim().toLowerCase() === rollKey) || null;
   }
 
+  function evaluateSelfMarks(entries, model) {
+    return entries.map((entry) => {
+      const predictedScore = AIEngine.predictScore(model, entry);
+      const hasActual =
+        entry.actualFinal !== null &&
+        entry.actualFinal !== undefined &&
+        entry.actualFinal !== "" &&
+        !Number.isNaN(Number(entry.actualFinal));
+      const actualScore = hasActual ? Math.min(100, Math.max(0, Number(entry.actualFinal))) : null;
+      const effectiveScore = hasActual ? actualScore : predictedScore;
+      const grade = AIEngine.getLetterGrade(effectiveScore);
+      const predictedGrade = AIEngine.getLetterGrade(predictedScore);
+      const analysis = AIEngine.analyzeRiskAndTips(entry, effectiveScore);
+
+      return {
+        ...entry,
+        predictedScore,
+        predictedGrade,
+        actualScore,
+        effectiveScore,
+        grade,
+        riskLevel: analysis.riskLevel,
+        riskScore: analysis.riskScore,
+        reasons: analysis.reasons,
+        tips: analysis.tips
+      };
+    });
+  }
+
+  function updateStudentMarkPreview() {
+    if (!currentModel) return;
+    const draft = {
+      attendance: Number(stuAttendanceInput.value) || 0,
+      assignment: Number(stuAssignmentInput.value) || 0,
+      quiz: Number(stuQuizInput.value) || 0,
+      midterm: Number(stuMidtermInput.value) || 0,
+      studyHours: Number(stuStudyHoursInput.value) || 0
+    };
+    const actualRaw = stuActualFinalInput.value.trim();
+    const hasActual = actualRaw !== "" && !Number.isNaN(Number(actualRaw));
+    const est = hasActual
+      ? Math.min(100, Math.max(0, Number(actualRaw)))
+      : AIEngine.predictScore(currentModel, draft);
+    const grade = AIEngine.getLetterGrade(est);
+    const analysis = AIEngine.analyzeRiskAndTips(draft, est);
+
+    stuPreviewScore.textContent = hasActual ? `${est}% (Actual)` : `${est}%`;
+    stuPreviewGrade.textContent = `Grade ${grade}`;
+    stuPreviewRisk.className = riskBadgeClass(analysis.riskLevel);
+    stuPreviewRisk.textContent = analysis.riskLevel;
+  }
+
+  function resetSelfMarkForm() {
+    editingSelfMarkId = null;
+    stuMarksForm.reset();
+    stuMarkIdInput.value = "";
+    stuAttendanceInput.value = "80";
+    stuAssignmentInput.value = "75";
+    stuQuizInput.value = "72";
+    stuMidtermInput.value = "70";
+    stuStudyHoursInput.value = "10";
+    stuActualFinalInput.value = "";
+    stuMarksFormHeading.textContent = "Check Subject Marks & Grade";
+    stuSaveMarkBtn.textContent = "Save & Check Grade";
+    stuCancelMarkEditBtn.hidden = true;
+    clearError(stuMarksError);
+    updateStudentMarkPreview();
+  }
+
+  function startEditSelfMark(id) {
+    const target = selfMarksRaw.find((m) => m.id === id);
+    if (!target) return;
+    editingSelfMarkId = target.id;
+    stuMarkIdInput.value = target.id;
+    stuSubjectNameInput.value = target.subjectName;
+    stuAttendanceInput.value = target.attendance;
+    stuAssignmentInput.value = target.assignment;
+    stuQuizInput.value = target.quiz;
+    stuMidtermInput.value = target.midterm;
+    stuStudyHoursInput.value = target.studyHours;
+    stuActualFinalInput.value =
+      target.actualFinal !== null && target.actualFinal !== undefined ? target.actualFinal : "";
+
+    stuMarksFormHeading.textContent = "Edit Subject Marks";
+    stuSaveMarkBtn.textContent = "Update Marks";
+    stuCancelMarkEditBtn.hidden = false;
+    clearError(stuMarksError);
+    updateStudentMarkPreview();
+    stuSubjectNameInput.focus();
+  }
+
+  function openSelfMarkModal(id) {
+    const entry = enrichedSelfMarks.find((m) => m.id === id);
+    if (!entry) return;
+
+    modalBackdropTag.textContent = "Self-Check Subject Report";
+    modalTitle.textContent = entry.subjectName;
+    modalSubtitle.textContent = `Personal Check · ${entry.studyHours} study hrs/week`;
+    modalScoreLabel.textContent = entry.actualScore !== null ? "Actual Final" : "Estimated Final";
+    modalScore.textContent = `${entry.effectiveScore}%`;
+    modalGrade.textContent = entry.grade;
+    modalCluster.textContent = entry.effectiveScore >= 80 ? "Strong" : entry.effectiveScore >= 60 ? "Steady" : "Focus";
+    modalRisk.className = riskBadgeClass(entry.riskLevel);
+    modalRisk.textContent = entry.riskLevel;
+
+    if (entry.actualScore !== null) {
+      const diff = (entry.actualScore - entry.predictedScore).toFixed(1);
+      const sign = Number(diff) >= 0 ? "+" : "";
+      modalActualRow.textContent = `Model estimate was ${entry.predictedScore}% vs Actual ${entry.actualScore}% (Difference: ${sign}${diff}%)`;
+      modalActualRow.hidden = false;
+    } else {
+      modalActualRow.hidden = true;
+    }
+
+    renderBars(modalBars, entry);
+    modalReasons.innerHTML = entry.reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join("");
+    modalTips.innerHTML = entry.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("");
+    insightModal.hidden = false;
+  }
+
+  function renderStudentSelfMarks() {
+    enrichedSelfMarks = evaluateSelfMarks(selfMarksRaw, currentModel);
+
+    // Table in "Marks & Grades" tab
+    stuMarksTableBody.innerHTML = "";
+    stuMarksEmptyState.hidden = enrichedSelfMarks.length > 0;
+
+    if (enrichedSelfMarks.length === 0) {
+      stuMarksAvgPill.textContent = "Avg: —";
+    } else {
+      const avg =
+        enrichedSelfMarks.reduce((sum, m) => sum + m.effectiveScore, 0) / enrichedSelfMarks.length;
+      stuMarksAvgPill.textContent = `Avg: ${avg.toFixed(1)}% (${AIEngine.getLetterGrade(avg)})`;
+    }
+
+    enrichedSelfMarks.forEach((entry) => {
+      const scoreCell =
+        entry.actualScore !== null
+          ? `<strong>${entry.actualScore}%</strong> <span class="muted">(${entry.grade})</span><span class="actual-tag">Actual</span>`
+          : `<strong>${entry.predictedScore}%</strong> <span class="muted">(${entry.predictedGrade})</span>`;
+
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><strong>${escapeHtml(entry.subjectName)}</strong></td>
+        <td>${entry.attendance}%</td>
+        <td>${entry.assignment}%</td>
+        <td>${entry.quiz}%</td>
+        <td>${entry.midterm}%</td>
+        <td>${scoreCell}</td>
+        <td><span class="${riskBadgeClass(entry.riskLevel)}">${escapeHtml(entry.riskLevel)}</span></td>
+        <td>
+          <div class="action-group">
+            <button type="button" class="btn btn-sm btn-info-soft" data-self-action="insight" data-id="${escapeHtml(entry.id)}">Details</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-self-action="edit" data-id="${escapeHtml(entry.id)}">Edit</button>
+            <button type="button" class="btn btn-sm btn-danger-soft" data-self-action="delete" data-id="${escapeHtml(entry.id)}">Delete</button>
+          </div>
+        </td>
+      `;
+      stuMarksTableBody.appendChild(tr);
+    });
+
+    // Summary cards in "My Overview" tab
+    stuSelfSummarySection.hidden = enrichedSelfMarks.length === 0;
+    stuSelfCountPill.textContent = `${enrichedSelfMarks.length} ${enrichedSelfMarks.length === 1 ? "Subject" : "Subjects"}`;
+    stuSelfSummaryGrid.innerHTML = "";
+
+    enrichedSelfMarks.forEach((entry) => {
+      const tile = document.createElement("article");
+      tile.className = "self-tile";
+      tile.innerHTML = `
+        <div class="self-tile-head">
+          <strong>${escapeHtml(entry.subjectName)}</strong>
+          <span class="self-tag">Self-Check</span>
+        </div>
+        <div class="self-tile-score">${entry.effectiveScore}% <span class="grade-chip">Grade ${escapeHtml(entry.grade)}</span></div>
+        <div class="self-tile-meta">Att: ${entry.attendance}% · Assign: ${entry.assignment}% · Quiz: ${entry.quiz}% · Mid: ${entry.midterm}%</div>
+        <div><span class="${riskBadgeClass(entry.riskLevel)}">${escapeHtml(entry.riskLevel)}</span></div>
+      `;
+      stuSelfSummaryGrid.appendChild(tile);
+    });
+
+    updateStudentMarkPreview();
+  }
+
   function renderStudentDashboard() {
     if (!currentModel) return;
 
+    // Reload owner-scoped self marks when in student session
+    if (activeSession && activeSession.role === "student") {
+      selfMarksRaw = loadSelfMarks(getActiveStudentOwnerKey());
+    }
+    renderStudentSelfMarks();
+
     const profile = getActiveStudentProfile();
     if (!profile) {
-      stuStatScore.textContent = "—";
-      stuStatScoreNote.textContent =
-        activeSession && activeSession.isDemo
-          ? "Demo mode — try Grade Calculator"
-          : "Waiting for teacher record";
-      stuStatGrade.textContent = "—";
-      stuStatAttendance.textContent = "—";
-      stuStatRisk.textContent = "—";
+      if (enrichedSelfMarks.length > 0) {
+        const avgScore =
+          enrichedSelfMarks.reduce((sum, m) => sum + m.effectiveScore, 0) / enrichedSelfMarks.length;
+        const avgAtt =
+          enrichedSelfMarks.reduce((sum, m) => sum + m.attendance, 0) / enrichedSelfMarks.length;
+        const highCount = enrichedSelfMarks.filter((m) => m.riskLevel === "High Risk").length;
+        stuStatScore.textContent = `${avgScore.toFixed(1)}%`;
+        stuStatScoreNote.textContent = `Self-check avg (${enrichedSelfMarks.length} subj.)`;
+        stuStatGrade.textContent = AIEngine.getLetterGrade(avgScore);
+        stuStatAttendance.textContent = `${avgAtt.toFixed(1)}%`;
+        stuStatRisk.textContent = highCount > 0 ? `${highCount} High Risk` : "Low Risk";
+      } else {
+        stuStatScore.textContent = "—";
+        stuStatScoreNote.textContent =
+          activeSession && activeSession.isDemo
+            ? "Demo mode — check marks in Marks & Grades"
+            : "Waiting for teacher record";
+        stuStatGrade.textContent = "—";
+        stuStatAttendance.textContent = "—";
+        stuStatRisk.textContent = "—";
+      }
       studentNoRecordNotice.hidden = false;
       studentDetailGrid.hidden = true;
     } else {
@@ -1125,7 +1365,115 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // Student Chat (privacy-scoped)
+  // Student: Self-Check Subject Marks CRUD (uses exact same AI/grading logic as Teacher)
+  stuMarksForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    clearError(stuMarksError);
+
+    const subjectName = stuSubjectNameInput.value.trim();
+    const attendance = Number(stuAttendanceInput.value);
+    const assignment = Number(stuAssignmentInput.value);
+    const quiz = Number(stuQuizInput.value);
+    const midterm = Number(stuMidtermInput.value);
+    const studyHours = Number(stuStudyHoursInput.value);
+    const actualRaw = stuActualFinalInput.value.trim();
+
+    if (!subjectName) {
+      showError(stuMarksError, "Please enter a subject name.");
+      return;
+    }
+
+    if ([attendance, assignment, quiz, midterm].some((v) => Number.isNaN(v) || v < 0 || v > 100)) {
+      showError(stuMarksError, "Attendance, assignments, quizzes, and midterm must be between 0 and 100.");
+      return;
+    }
+
+    if (Number.isNaN(studyHours) || studyHours < 0 || studyHours > 60) {
+      showError(stuMarksError, "Study hours per week must be between 0 and 60.");
+      return;
+    }
+
+    let actualFinal = null;
+    if (actualRaw !== "") {
+      const parsed = Number(actualRaw);
+      if (Number.isNaN(parsed) || parsed < 0 || parsed > 100) {
+        showError(stuMarksError, "Actual final score must be between 0 and 100 (or leave blank).");
+        return;
+      }
+      actualFinal = parsed;
+    }
+
+    const duplicate = selfMarksRaw.find(
+      (m) => m.subjectName.toLowerCase() === subjectName.toLowerCase() && m.id !== editingSelfMarkId
+    );
+    if (duplicate) {
+      showError(stuMarksError, `"${subjectName}" is already saved. Click Edit to update its marks.`);
+      return;
+    }
+
+    const wasEditing = Boolean(editingSelfMarkId);
+    if (wasEditing) {
+      selfMarksRaw = selfMarksRaw.map((m) =>
+        m.id === editingSelfMarkId
+          ? { ...m, subjectName, attendance, assignment, quiz, midterm, studyHours, actualFinal }
+          : m
+      );
+    } else {
+      selfMarksRaw.push({
+        id: `self-${Date.now()}`,
+        subjectName,
+        attendance,
+        assignment,
+        quiz,
+        midterm,
+        studyHours,
+        actualFinal
+      });
+    }
+
+    saveSelfMarks(getActiveStudentOwnerKey(), selfMarksRaw);
+    resetSelfMarkForm();
+    renderStudentDashboard();
+    showToast(
+      wasEditing
+        ? `${subjectName} marks updated!`
+        : `${subjectName} saved — grade & risk calculated!`
+    );
+  });
+
+  [
+    stuAttendanceInput,
+    stuAssignmentInput,
+    stuQuizInput,
+    stuMidtermInput,
+    stuStudyHoursInput,
+    stuActualFinalInput
+  ].forEach((input) => input.addEventListener("input", updateStudentMarkPreview));
+
+  stuCancelMarkEditBtn.addEventListener("click", resetSelfMarkForm);
+
+  stuMarksTableBody.addEventListener("click", (event) => {
+    const btn = event.target.closest("button[data-self-action]");
+    if (!btn) return;
+    const { selfAction, id } = btn.dataset;
+
+    if (selfAction === "insight") {
+      openSelfMarkModal(id);
+    } else if (selfAction === "edit") {
+      startEditSelfMark(id);
+    } else if (selfAction === "delete") {
+      const target = selfMarksRaw.find((m) => m.id === id);
+      if (target && confirm(`Remove "${target.subjectName}" from your checked subjects?`)) {
+        selfMarksRaw = selfMarksRaw.filter((m) => m.id !== id);
+        if (editingSelfMarkId === id) resetSelfMarkForm();
+        saveSelfMarks(getActiveStudentOwnerKey(), selfMarksRaw);
+        renderStudentDashboard();
+        showToast(`${target.subjectName} removed.`);
+      }
+    }
+  });
+
+  // Student Chat (privacy-scoped + self-checked subjects)
   stuChatForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const query = stuChatInput.value.trim();
@@ -1134,7 +1482,7 @@ document.addEventListener("DOMContentLoaded", () => {
     appendChatMessage(
       stuChatLog,
       "bot",
-      AIEngine.answerStudentQuery(query, getActiveStudentProfile())
+      AIEngine.answerStudentQuery(query, getActiveStudentProfile(), enrichedSelfMarks)
     );
     stuChatInput.value = "";
   });
@@ -1146,7 +1494,7 @@ document.addEventListener("DOMContentLoaded", () => {
       appendChatMessage(
         stuChatLog,
         "bot",
-        AIEngine.answerStudentQuery(query, getActiveStudentProfile())
+        AIEngine.answerStudentQuery(query, getActiveStudentProfile(), enrichedSelfMarks)
       );
     });
   });
