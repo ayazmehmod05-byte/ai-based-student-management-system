@@ -549,16 +549,62 @@ const AIEngine = (() => {
   // -------------------------------------------------------
   // 4B. Student Personal Study Assistant (Privacy-Scoped)
   // -------------------------------------------------------
-  function answerStudentQuery(rawQuery, studentProfile) {
+  function answerStudentQuery(rawQuery, studentProfile, selfMarks = []) {
     const query = rawQuery.trim().toLowerCase();
     if (!query) {
-      return "Ask me about your score, attendance, risk status, or study plan!";
+      return "Ask me about your score, attendance, risk status, study plan, or any subject you checked in 'Marks & Grades'!";
+    }
+
+    // Check if the student asked about one of their self-checked subjects by name
+    const matchedSubject = selfMarks.find((entry) =>
+      query.includes(entry.subjectName.toLowerCase())
+    );
+    if (matchedSubject) {
+      const label = matchedSubject.actualScore !== null ? "Actual Final" : "Estimated Final";
+      return (
+        `${matchedSubject.subjectName} (Self-Check):\n` +
+        `${label}: ${matchedSubject.effectiveScore}% (Grade ${matchedSubject.grade})\n` +
+        `Att: ${matchedSubject.attendance}% | Assign: ${matchedSubject.assignment}% | Quiz: ${matchedSubject.quiz}% | Mid: ${matchedSubject.midterm}%\n` +
+        `Risk: ${matchedSubject.riskLevel}\n` +
+        `Next Tip: ${matchedSubject.tips[0]}`
+      );
+    }
+
+    // Summary of all self-checked subjects
+    if (query.includes("subject") || query.includes("marks") || query.includes("my check")) {
+      if (selfMarks.length === 0) {
+        return "You haven't checked any subject marks yet. Open the 'Marks & Grades' tab to enter your marks and calculate your grade!";
+      }
+      const lines = selfMarks.map(
+        (m) => `- ${m.subjectName}: ${m.effectiveScore}% (${m.grade}) — ${m.riskLevel}`
+      );
+      const avg =
+        selfMarks.reduce((sum, m) => sum + m.effectiveScore, 0) / selfMarks.length;
+      return `Your Checked Subjects (${selfMarks.length}):\n${lines.join("\n")}\n\nOverall Avg: ${avg.toFixed(1)}% (${getLetterGrade(avg)})`;
     }
 
     if (!studentProfile) {
+      if (selfMarks.length > 0) {
+        const avg =
+          selfMarks.reduce((sum, m) => sum + m.effectiveScore, 0) / selfMarks.length;
+        if (query.includes("score") || query.includes("grade") || query.includes("result") || query.includes("final")) {
+          const lines = selfMarks.map((m) => `- ${m.subjectName}: ${m.effectiveScore}% (${m.grade})`);
+          return `From your saved self-checks:\n${lines.join("\n")}\nAverage: ${avg.toFixed(1)}% (${getLetterGrade(avg)})`;
+        }
+        if (query.includes("risk") || query.includes("status") || query.includes("safe") || query.includes("fail")) {
+          const atRisk = selfMarks.filter((m) => m.riskLevel === "High Risk");
+          return atRisk.length > 0
+            ? `High Risk subjects (${atRisk.length}): ${atRisk.map((m) => m.subjectName).join(", ")}. Focus on attendance and midterm revision.`
+            : "None of your checked subjects are currently High Risk.";
+        }
+        if (query.includes("tip") || query.includes("plan") || query.includes("improve") || query.includes("weak") || query.includes("advice")) {
+          const weakest = [...selfMarks].sort((a, b) => a.effectiveScore - b.effectiveScore)[0];
+          return `Focus first on ${weakest.subjectName} (${weakest.effectiveScore}%):\n` + weakest.tips.map((t, i) => `${i + 1}. ${t}`).join("\n");
+        }
+      }
       return (
-        "Your personal academic record has not been added by your teacher yet.\n" +
-        "You can still use the Grade Calculator tab to estimate your target scores."
+        "No official teacher record is linked to your Roll Number yet.\n" +
+        "Open the 'Marks & Grades' tab to enter your subject marks and get your instant grade, risk check, and study plan!"
       );
     }
 
@@ -587,13 +633,14 @@ const AIEngine = (() => {
       return (
         "Hi! I'm your personal Study Assistant. Ask:\n" +
         "- 'My score and grade?'\n" +
+        "- 'My subjects' (for your self-checked marks)\n" +
         "- 'My risk status?'\n" +
         "- 'My attendance?'\n" +
         "- 'Study plan'"
       );
     }
 
-    return "Try asking: 'My score?', 'My risk status?', 'My attendance?', or 'Study plan'.";
+    return "Try asking: 'My score?', 'My subjects', 'My risk status?', 'My attendance?', or 'Study plan'.";
   }
 
   return {
