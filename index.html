@@ -443,7 +443,7 @@
 
       <nav class="container tab-nav" aria-label="Student dashboard navigation">
         <button type="button" class="nav-tab active" data-student-tab="overview">My Overview</button>
-        <button type="button" class="nav-tab" data-student-tab="calculator">Grade Calculator</button>
+        <button type="button" class="nav-tab" data-student-tab="calculator">Marks &amp; Grades</button>
         <button type="button" class="nav-tab" data-student-tab="assistant">Study Assistant</button>
       </nav>
     </header>
@@ -475,9 +475,17 @@
         </section>
 
         <div id="studentNoRecordNotice" class="info-banner mt-md" hidden>
-          <strong>Your academic record has not been entered by a teacher yet.</strong>
-          <p class="small muted">Once a teacher adds a record matching your Roll Number, your real grades, breakdown, and study plan will appear here automatically. Meanwhile, you can use the <strong>Grade Calculator</strong> tab.</p>
+          <strong>No official teacher record is linked to your Roll Number yet.</strong>
+          <p class="small muted">Once a teacher adds your record, it will appear here automatically. Meanwhile, open <strong>Marks &amp; Grades</strong> to enter your own subject marks and check your grade, risk status, and study plan!</p>
         </div>
+
+        <section id="stuSelfSummarySection" class="card mt-md" hidden>
+          <div class="card-header">
+            <h2>My Self-Checked Subjects</h2>
+            <span id="stuSelfCountPill" class="pill pill-info">0 Subjects</span>
+          </div>
+          <div id="stuSelfSummaryGrid" class="self-summary-grid"></div>
+        </section>
 
         <div id="studentDetailGrid" class="workspace-grid mt-md" hidden>
           <section class="card">
@@ -496,14 +504,122 @@
         </div>
       </div>
 
-      <!-- STUDENT TAB 2: GRADE CALCULATOR -->
+      <!-- STUDENT TAB 2: MARKS & GRADES (SELF-CHECK + WHAT-IF CALCULATOR) -->
       <div id="studentCalculatorTab" class="tab-panel" hidden>
-        <section class="card card-narrow">
+        <div class="workspace-grid workspace-roster">
+          <!-- Left: Student Subject Marks Entry Form (same logic as Teacher) -->
+          <section class="card" aria-labelledby="stuMarksFormHeading">
+            <div class="card-header">
+              <h2 id="stuMarksFormHeading">Check Subject Marks &amp; Grade</h2>
+              <span class="pill pill-info">Same Grading Logic</span>
+            </div>
+            <p class="muted small mb-sm">
+              Enter your marks for any subject to instantly check your estimated final score, grade, risk level, and study tips. Saved privately in your portal.
+            </p>
+
+            <form id="stuMarksForm" novalidate>
+              <input type="hidden" id="stuMarkId" />
+
+              <div class="form-group mb-sm">
+                <label for="stuSubjectName">Subject Name</label>
+                <input type="text" id="stuSubjectName" placeholder="e.g. Artificial Intelligence" required />
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="stuAttendance">Attendance (%)</label>
+                  <input type="number" id="stuAttendance" min="0" max="100" value="80" required />
+                </div>
+                <div class="form-group">
+                  <label for="stuAssignment">Assignments (%)</label>
+                  <input type="number" id="stuAssignment" min="0" max="100" value="75" required />
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="stuQuiz">Quizzes (%)</label>
+                  <input type="number" id="stuQuiz" min="0" max="100" value="72" required />
+                </div>
+                <div class="form-group">
+                  <label for="stuMidterm">Midterm (%)</label>
+                  <input type="number" id="stuMidterm" min="0" max="100" value="70" required />
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="stuStudyHours">Study Hours / Week</label>
+                  <input type="number" id="stuStudyHours" min="0" max="60" step="0.5" value="10" required />
+                </div>
+                <div class="form-group">
+                  <label for="stuActualFinal">Actual Final (%) <span class="muted small">(Optional)</span></label>
+                  <input type="number" id="stuActualFinal" min="0" max="100" step="0.5" placeholder="If already announced" />
+                </div>
+              </div>
+
+              <div class="live-preview" aria-live="polite">
+                <div>
+                  <span class="stat-label">Live Result Preview</span>
+                  <div class="live-preview-score">
+                    <strong id="stuPreviewScore">&mdash;</strong>
+                    <span id="stuPreviewGrade" class="grade-chip">&mdash;</span>
+                  </div>
+                </div>
+                <div id="stuPreviewRisk" class="badge badge-low">Low Risk</div>
+              </div>
+
+              <p id="stuMarksError" class="form-error" role="alert" hidden></p>
+
+              <div class="form-actions">
+                <button type="submit" id="stuSaveMarkBtn" class="btn btn-primary">Save &amp; Check Grade</button>
+                <button type="button" id="stuCancelMarkEditBtn" class="btn btn-secondary" hidden>Cancel Edit</button>
+              </div>
+            </form>
+          </section>
+
+          <!-- Right: Student Saved Subject Marks Table -->
+          <section class="card" aria-labelledby="stuMarksTableHeading">
+            <div class="card-header">
+              <div>
+                <h2 id="stuMarksTableHeading">My Checked Subjects</h2>
+                <p class="muted small">Click <strong>Details</strong> to see metric bars, risk reasons &amp; study tips.</p>
+              </div>
+              <span id="stuMarksAvgPill" class="pill pill-info">Avg: &mdash;</span>
+            </div>
+
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Subject</th>
+                    <th>Att.</th>
+                    <th>Assign.</th>
+                    <th>Quiz</th>
+                    <th>Mid</th>
+                    <th>Final / Est.</th>
+                    <th>Risk</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="stuMarksTableBody"></tbody>
+              </table>
+            </div>
+
+            <div id="stuMarksEmptyState" class="empty-state">
+              <strong>No subject marks checked yet</strong>
+              <p class="muted small">Enter a subject's marks on the left to calculate your grade and save it here for quick tracking.</p>
+            </div>
+          </section>
+        </div>
+
+        <!-- Quick What-If Slider Calculator -->
+        <section class="card mt-md">
           <div class="card-header">
-            <h2>Personal Grade Calculator</h2>
-            <span class="pill pill-info">Real-Time Estimate</span>
+            <h2>Quick What-If Grade Simulator</h2>
+            <span class="pill pill-info">No Saving Required</span>
           </div>
-          <p class="muted small mb-sm">Plan your target final grade by adjusting attendance, assessments, and weekly study hours.</p>
+          <p class="muted small mb-sm">Move the sliders to test target scenarios before exams.</p>
 
           <div class="slider-list">
             <label class="slider-item">
@@ -557,13 +673,14 @@
 
           <div class="quick-prompts">
             <button type="button" class="chip-btn stu-chip-btn" data-query="My score and grade?">My score?</button>
+            <button type="button" class="chip-btn stu-chip-btn" data-query="My subjects">My subjects</button>
             <button type="button" class="chip-btn stu-chip-btn" data-query="My risk status?">Risk status?</button>
             <button type="button" class="chip-btn stu-chip-btn" data-query="My attendance?">Attendance?</button>
             <button type="button" class="chip-btn stu-chip-btn" data-query="Study plan">Study plan</button>
           </div>
 
           <form id="stuChatForm" class="chat-form">
-            <input type="text" id="stuChatInput" placeholder="Ask about your score, attendance, risk, or study plan..." autocomplete="off" />
+            <input type="text" id="stuChatInput" placeholder="Ask about your score, checked subjects, risk, or study plan..." autocomplete="off" />
             <button type="submit" class="btn btn-primary">Ask</button>
           </form>
         </section>
