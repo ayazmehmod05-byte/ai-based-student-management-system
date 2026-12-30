@@ -1,20 +1,17 @@
 // Controller for Student Management System
-// Includes Role Portal, Local Login/Signup + Take a Demo, Teacher Dashboard, Student Dashboard, and Subjects/Teachers
+// Includes Role Portal, Local Login/Signup + Take a Demo, Teacher Dashboard (3 tabs), and Student Dashboard (3 tabs)
 
 document.addEventListener("DOMContentLoaded", () => {
   // Persisted client-side state (zero sample data, no backend database yet)
   let students = loadStudents();
-  let subjects = loadSubjects();
   let accounts = loadAccounts();
   let activeSession = loadSession();
 
   let selectedRole = "student";
-  let authMode = "login";
   let currentModel = null;
   let enrichedStudents = [];
   let clusterGroups = {};
   let editingStudentId = null;
-  let editingSubjectId = null;
   let teacherChatInitialized = false;
   let studentChatInitialized = false;
   let toastTimer = null;
@@ -39,13 +36,16 @@ document.addEventListener("DOMContentLoaded", () => {
   const loginForm = document.getElementById("loginForm");
   const loginIdLabel = document.getElementById("loginIdLabel");
   const loginIdentifier = document.getElementById("loginIdentifier");
+  const loginSubjectGroup = document.getElementById("loginSubjectGroup");
+  const loginSubject = document.getElementById("loginSubject");
   const loginPassword = document.getElementById("loginPassword");
   const loginError = document.getElementById("loginError");
 
   const signupForm = document.getElementById("signupForm");
+  const signupNameLabel = document.getElementById("signupNameLabel");
   const signupName = document.getElementById("signupName");
-  const signupIdLabel = document.getElementById("signupIdLabel");
-  const signupIdentifier = document.getElementById("signupIdentifier");
+  const signupRollGroup = document.getElementById("signupRollGroup");
+  const signupRollNo = document.getElementById("signupRollNo");
   const signupExtraLabel = document.getElementById("signupExtraLabel");
   const signupExtra = document.getElementById("signupExtra");
   const signupPassword = document.getElementById("signupPassword");
@@ -54,6 +54,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const takeDemoBtn = document.getElementById("takeDemoBtn");
 
   // --- Teacher Header & Tabs ---
+  const teacherSubjectBadge = document.getElementById("teacherSubjectBadge");
   const teacherDemoBadge = document.getElementById("teacherDemoBadge");
   const teacherWelcomeText = document.getElementById("teacherWelcomeText");
   const teacherLogoutBtn = document.getElementById("teacherLogoutBtn");
@@ -61,14 +62,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const teacherTabBtns = document.querySelectorAll("[data-teacher-tab]");
   const teacherTabs = {
     roster: document.getElementById("teacherRosterTab"),
-    subjects: document.getElementById("teacherSubjectsTab"),
     analytics: document.getElementById("teacherAnalyticsTab"),
     assistant: document.getElementById("teacherAssistantTab")
   };
 
   // --- Teacher Stats ---
   const statTotal = document.getElementById("statTotal");
-  const statSubjects = document.getElementById("statSubjects");
   const statAvgScore = document.getElementById("statAvgScore");
   const statAvgNote = document.getElementById("statAvgNote");
   const statAvgAttendance = document.getElementById("statAvgAttendance");
@@ -81,7 +80,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const studentNameInput = document.getElementById("studentName");
   const rollNoInput = document.getElementById("rollNo");
   const semesterInput = document.getElementById("semester");
-  const studentSubjectSelect = document.getElementById("studentSubject");
   const studyHoursInput = document.getElementById("studyHours");
   const attendanceInput = document.getElementById("attendance");
   const assignmentInput = document.getElementById("assignment");
@@ -101,21 +99,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const emptyState = document.getElementById("emptyState");
   const emptyTitle = document.getElementById("emptyTitle");
   const emptyDesc = document.getElementById("emptyDesc");
-
-  // --- Teacher Subjects Form & Table ---
-  const subjectForm = document.getElementById("subjectForm");
-  const subjectFormHeading = document.getElementById("subjectFormHeading");
-  const subjectIdInput = document.getElementById("subjectId");
-  const subjectNameInput = document.getElementById("subjectName");
-  const subjectCodeInput = document.getElementById("subjectCode");
-  const subjectCreditsInput = document.getElementById("subjectCredits");
-  const subjectTeacherInput = document.getElementById("subjectTeacher");
-  const subjectError = document.getElementById("subjectError");
-  const saveSubjectBtn = document.getElementById("saveSubjectBtn");
-  const cancelSubjectEditBtn = document.getElementById("cancelSubjectEditBtn");
-  const subjectCountPill = document.getElementById("subjectCountPill");
-  const subjectsTableBody = document.getElementById("subjectsTableBody");
-  const subjectsEmptyState = document.getElementById("subjectsEmptyState");
 
   // --- Teacher Analytics & Simulator ---
   const clusterContainer = document.getElementById("clusterContainer");
@@ -151,12 +134,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const studentTabBtns = document.querySelectorAll("[data-student-tab]");
   const studentTabs = {
     overview: document.getElementById("studentOverviewTab"),
-    subjects: document.getElementById("studentSubjectsTab"),
     calculator: document.getElementById("studentCalculatorTab"),
     assistant: document.getElementById("studentAssistantTab")
   };
 
-  // --- Student Overview, Subjects, Calculator, Assistant ---
+  // --- Student Overview, Calculator, Assistant ---
   const stuStatScore = document.getElementById("stuStatScore");
   const stuStatScoreNote = document.getElementById("stuStatScoreNote");
   const stuStatGrade = document.getElementById("stuStatGrade");
@@ -167,10 +149,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const stuBars = document.getElementById("stuBars");
   const stuReasons = document.getElementById("stuReasons");
   const stuTips = document.getElementById("stuTips");
-
-  const stuSubjectsCount = document.getElementById("stuSubjectsCount");
-  const stuSubjectsGrid = document.getElementById("stuSubjectsGrid");
-  const stuSubjectsEmpty = document.getElementById("stuSubjectsEmpty");
 
   const stuSimAtt = document.getElementById("stuSimAtt");
   const stuSimAssign = document.getElementById("stuSimAssign");
@@ -245,17 +223,6 @@ document.addEventListener("DOMContentLoaded", () => {
     el.hidden = true;
   }
 
-  function getSubjectById(subjectId) {
-    if (!subjectId) return null;
-    return subjects.find((s) => s.id === subjectId) || null;
-  }
-
-  function formatSubjectLabel(subjectId) {
-    const sub = getSubjectById(subjectId);
-    if (!sub) return "";
-    return `${sub.name}${sub.teacherName ? ` (${sub.teacherName})` : ""}`;
-  }
-
   function showOnlyView(viewName) {
     rolePortalView.hidden = viewName !== "portal";
     authView.hidden = viewName !== "auth";
@@ -292,24 +259,29 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // =========================================================
   // ROLE PORTAL & AUTHENTICATION (LOCAL BROWSER UI)
+  // Student: Roll Number + Password (Signup: Name, Roll No, Semester, Password)
+  // Teacher: Teacher Name + Subject Name + Password (Signup & Login)
   // =========================================================
   function configureAuthScreen(role) {
     selectedRole = role;
     const isStudent = role === "student";
 
     authRoleBadge.textContent = isStudent ? "Student Portal" : "Teacher Portal";
-    authHeading.textContent = isStudent ? "Student Login" : "Teacher Login";
     authSubheading.textContent = isStudent
       ? "Enter your Roll Number and password to access your personal dashboard."
-      : "Enter your username or email and password to manage students and subjects.";
+      : "Enter your name, subject name, and password to access your class dashboard.";
 
-    loginIdLabel.textContent = isStudent ? "Roll Number" : "Username / Email";
-    loginIdentifier.placeholder = isStudent ? "e.g. CS-2026-001" : "e.g. prof.sana or email";
+    // Login form fields
+    loginIdLabel.textContent = isStudent ? "Roll Number" : "Teacher Name";
+    loginIdentifier.placeholder = isStudent ? "e.g. CS-2026-001" : "e.g. Dr. Sana Ahmed";
+    loginSubjectGroup.hidden = isStudent;
 
-    signupIdLabel.textContent = isStudent ? "Roll Number" : "Username / Email";
-    signupIdentifier.placeholder = isStudent ? "e.g. CS-2026-001" : "e.g. prof.sana";
-    signupExtraLabel.textContent = isStudent ? "Semester / Section" : "Department";
-    signupExtra.placeholder = isStudent ? "e.g. 5th - A" : "e.g. Computer Science";
+    // Signup form fields
+    signupNameLabel.textContent = isStudent ? "Full Name" : "Teacher Name";
+    signupName.placeholder = isStudent ? "Enter your full name" : "e.g. Dr. Sana Ahmed";
+    signupRollGroup.hidden = !isStudent;
+    signupExtraLabel.textContent = isStudent ? "Semester / Section" : "Subject Name";
+    signupExtra.placeholder = isStudent ? "e.g. 5th - A" : "e.g. Artificial Intelligence";
 
     takeDemoBtn.textContent = isStudent
       ? "Take a Demo (Student Dashboard)"
@@ -324,7 +296,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function setAuthTab(mode) {
-    authMode = mode;
     const isLogin = mode === "login";
     authTabLogin.classList.toggle("active", isLogin);
     authTabLogin.setAttribute("aria-selected", String(isLogin));
@@ -350,9 +321,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (session.role === "teacher") {
       teacherDemoBadge.hidden = !session.isDemo;
+      if (session.subject) {
+        teacherSubjectBadge.textContent = session.subject;
+        teacherSubjectBadge.hidden = false;
+      } else {
+        teacherSubjectBadge.hidden = true;
+      }
+
       teacherWelcomeText.textContent = session.isDemo
-        ? "Demo Teacher Session — manage real records, subjects, teachers, and class analytics"
-        : `Welcome, ${session.name}${session.extra ? ` · ${session.extra}` : ""}`;
+        ? "Demo Teacher Session — manage student records, risk alerts, and live class analytics"
+        : `Welcome, ${session.name}${session.subject ? ` · Subject: ${session.subject}` : ""}`;
+
       showOnlyView("teacher");
       switchTeacherTab("roster");
       refreshDataPipeline();
@@ -361,7 +340,7 @@ document.addEventListener("DOMContentLoaded", () => {
         appendChatMessage(
           chatLog,
           "bot",
-          "Welcome to the Class Smart Assistant! Ask about at-risk students, top/lowest scores, subjects & teachers, or type any student's name."
+          "Welcome to the Class Smart Assistant! Ask about at-risk students, top/lowest scores, pass/fail status, or type any student's name."
         );
         teacherChatInitialized = true;
       }
@@ -372,7 +351,8 @@ document.addEventListener("DOMContentLoaded", () => {
         : `Welcome, ${session.name}`;
       studentWelcomeMeta.textContent = session.isDemo
         ? "Previewing the individual student experience — no other students' records are shown here."
-        : `Roll No: ${session.identifier}${session.extra ? ` · Semester ${session.extra}` : ""}`;
+        : `Roll No: ${session.rollNo}${session.semester ? ` · Semester ${session.semester}` : ""}`;
+
       showOnlyView("student");
       switchStudentTab("overview");
       refreshDataPipeline();
@@ -381,7 +361,7 @@ document.addEventListener("DOMContentLoaded", () => {
         appendChatMessage(
           stuChatLog,
           "bot",
-          "Hi! Ask me about your score, grade, attendance, risk status, study plan, or your subjects & teachers."
+          "Hi! Ask me about your score, grade, attendance, risk status, or study plan."
         );
         studentChatInitialized = true;
       }
@@ -424,87 +404,15 @@ document.addEventListener("DOMContentLoaded", () => {
   function refreshDataPipeline() {
     const result = AIEngine.evaluateAllStudents(students);
     currentModel = result.model;
-    enrichedStudents = result.enriched.map((s) => ({
-      ...s,
-      subjectLabel: formatSubjectLabel(s.subjectId)
-    }));
+    enrichedStudents = result.enriched;
     clusterGroups = result.clusters;
 
-    renderTeacherSubjectSelect();
-    renderSubjectsTable();
     renderTeacherStats();
     renderStudentTable();
     renderClustersAndModel();
     updateTeacherSimulator();
     updateLiveFormPreview();
     renderStudentDashboard();
-  }
-
-  // =========================================================
-  // TEACHER: SUBJECTS & TEACHERS MANAGEMENT
-  // =========================================================
-  function renderTeacherSubjectSelect() {
-    const prevValue = studentSubjectSelect.value;
-    studentSubjectSelect.innerHTML = `<option value="">General / All Subjects</option>`;
-    subjects.forEach((sub) => {
-      const opt = document.createElement("option");
-      opt.value = sub.id;
-      opt.textContent = `${sub.name} — ${sub.teacherName}`;
-      studentSubjectSelect.appendChild(opt);
-    });
-    if (subjects.some((s) => s.id === prevValue)) {
-      studentSubjectSelect.value = prevValue;
-    }
-  }
-
-  function resetSubjectForm() {
-    editingSubjectId = null;
-    subjectForm.reset();
-    subjectIdInput.value = "";
-    subjectCreditsInput.value = "3";
-    subjectFormHeading.textContent = "Add Subject & Teacher";
-    saveSubjectBtn.textContent = "Add Subject";
-    cancelSubjectEditBtn.hidden = true;
-    clearError(subjectError);
-  }
-
-  function startEditSubject(id) {
-    const target = subjects.find((s) => s.id === id);
-    if (!target) return;
-    editingSubjectId = target.id;
-    subjectIdInput.value = target.id;
-    subjectNameInput.value = target.name;
-    subjectCodeInput.value = target.code;
-    subjectCreditsInput.value = target.creditHours;
-    subjectTeacherInput.value = target.teacherName;
-    subjectFormHeading.textContent = "Edit Subject & Teacher";
-    saveSubjectBtn.textContent = "Save Subject";
-    cancelSubjectEditBtn.hidden = false;
-    clearError(subjectError);
-    subjectNameInput.focus();
-  }
-
-  function renderSubjectsTable() {
-    subjectCountPill.textContent = `${subjects.length} ${subjects.length === 1 ? "Subject" : "Subjects"}`;
-    subjectsTableBody.innerHTML = "";
-    subjectsEmptyState.hidden = subjects.length > 0;
-
-    subjects.forEach((sub) => {
-      const tr = document.createElement("tr");
-      tr.innerHTML = `
-        <td><strong>${escapeHtml(sub.code)}</strong></td>
-        <td>${escapeHtml(sub.name)}</td>
-        <td>${escapeHtml(sub.teacherName)}</td>
-        <td>${escapeHtml(sub.creditHours)}</td>
-        <td>
-          <div class="action-group">
-            <button type="button" class="btn btn-sm btn-secondary" data-subject-action="edit" data-id="${escapeHtml(sub.id)}">Edit</button>
-            <button type="button" class="btn btn-sm btn-danger-soft" data-subject-action="delete" data-id="${escapeHtml(sub.id)}">Delete</button>
-          </div>
-        </td>
-      `;
-      subjectsTableBody.appendChild(tr);
-    });
   }
 
   // =========================================================
@@ -543,7 +451,6 @@ document.addEventListener("DOMContentLoaded", () => {
     quizInput.value = "72";
     midtermInput.value = "70";
     actualFinalInput.value = "";
-    studentSubjectSelect.value = "";
     formHeading.textContent = "Add New Student";
     saveBtn.textContent = "Add Student";
     cancelEditBtn.hidden = true;
@@ -559,7 +466,6 @@ document.addEventListener("DOMContentLoaded", () => {
     studentNameInput.value = target.name;
     rollNoInput.value = target.rollNo;
     semesterInput.value = target.semester;
-    studentSubjectSelect.value = target.subjectId || "";
     attendanceInput.value = target.attendance;
     assignmentInput.value = target.assignment;
     quizInput.value = target.quiz;
@@ -579,7 +485,6 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderTeacherStats() {
     const count = enrichedStudents.length;
     statTotal.textContent = count;
-    statSubjects.textContent = subjects.length;
 
     if (count === 0) {
       statAvgScore.textContent = "—";
@@ -611,8 +516,7 @@ document.addEventListener("DOMContentLoaded", () => {
         !term ||
         s.name.toLowerCase().includes(term) ||
         s.rollNo.toLowerCase().includes(term) ||
-        s.semester.toLowerCase().includes(term) ||
-        (s.subjectLabel && s.subjectLabel.toLowerCase().includes(term));
+        s.semester.toLowerCase().includes(term);
       const matchesRisk = filter === "all" || s.riskLevel === filter;
       return matchesSearch && matchesRisk;
     });
@@ -642,15 +546,11 @@ document.addEventListener("DOMContentLoaded", () => {
           ? `<strong>${student.actualScore}%</strong> <span class="muted">(${student.grade})</span><span class="actual-tag">Actual</span>`
           : `<strong>${student.predictedScore}%</strong> <span class="muted">(${student.predictedGrade})</span>`;
 
-      const subjectDisplay = student.subjectLabel
-        ? escapeHtml(student.subjectLabel)
-        : `<span class="muted">General</span>`;
-
       const tr = document.createElement("tr");
       tr.innerHTML = `
         <td><strong>${escapeHtml(student.rollNo)}</strong></td>
         <td>${escapeHtml(student.name)}</td>
-        <td>${subjectDisplay}</td>
+        <td>${escapeHtml(student.semester)}</td>
         <td>${student.attendance}%</td>
         <td>${scoreCell}</td>
         <td><span class="cluster-tag">${escapeHtml(student.cluster)}</span></td>
@@ -734,10 +634,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!student) return;
 
     modalTitle.textContent = student.name;
-    modalSubtitle.textContent =
-      `${student.rollNo} · Sem ${student.semester}` +
-      `${student.subjectLabel ? ` · ${student.subjectLabel}` : ""}` +
-      ` · ${student.studyHours} study hrs/wk`;
+    modalSubtitle.textContent = `${student.rollNo} · Sem ${student.semester} · ${student.studyHours} study hrs/wk`;
     modalScoreLabel.textContent = student.actualScore !== null ? "Actual Final" : "Estimated Final";
     modalScore.textContent = `${student.effectiveScore}%`;
     modalGrade.textContent = student.grade;
@@ -774,7 +671,6 @@ document.addEventListener("DOMContentLoaded", () => {
       "Roll No",
       "Name",
       "Semester",
-      "Subject & Teacher",
       "Attendance",
       "Assignments",
       "Quizzes",
@@ -792,7 +688,6 @@ document.addEventListener("DOMContentLoaded", () => {
         s.rollNo,
         s.name,
         s.semester,
-        s.subjectLabel || "General",
         s.attendance,
         s.assignment,
         s.quiz,
@@ -829,38 +724,20 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!activeSession || activeSession.role !== "student" || activeSession.isDemo) {
       return null;
     }
-    const rollKey = activeSession.identifier.trim().toLowerCase();
-    return (
-      enrichedStudents.find((s) => s.rollNo.trim().toLowerCase() === rollKey) || null
-    );
+    const rollKey = (activeSession.rollNo || "").trim().toLowerCase();
+    return enrichedStudents.find((s) => s.rollNo.trim().toLowerCase() === rollKey) || null;
   }
 
   function renderStudentDashboard() {
     if (!currentModel) return;
 
-    // Subjects grid visible to students
-    stuSubjectsCount.textContent = `${subjects.length} ${subjects.length === 1 ? "Subject" : "Subjects"}`;
-    stuSubjectsGrid.innerHTML = "";
-    stuSubjectsEmpty.hidden = subjects.length > 0;
-
-    subjects.forEach((sub) => {
-      const tile = document.createElement("article");
-      tile.className = "subject-tile";
-      tile.innerHTML = `
-        <span class="subject-code">${escapeHtml(sub.code)}</span>
-        <h3>${escapeHtml(sub.name)}</h3>
-        <p class="subject-meta"><strong>Teacher:</strong> ${escapeHtml(sub.teacherName)}</p>
-        <p class="subject-meta"><strong>Credits:</strong> ${escapeHtml(sub.creditHours)} hrs</p>
-      `;
-      stuSubjectsGrid.appendChild(tile);
-    });
-
     const profile = getActiveStudentProfile();
     if (!profile) {
       stuStatScore.textContent = "—";
-      stuStatScoreNote.textContent = activeSession && activeSession.isDemo
-        ? "Demo mode — try Grade Calculator"
-        : "Waiting for teacher record";
+      stuStatScoreNote.textContent =
+        activeSession && activeSession.isDemo
+          ? "Demo mode — try Grade Calculator"
+          : "Waiting for teacher record";
       stuStatGrade.textContent = "—";
       stuStatAttendance.textContent = "—";
       stuStatRisk.textContent = "—";
@@ -868,7 +745,8 @@ document.addEventListener("DOMContentLoaded", () => {
       studentDetailGrid.hidden = true;
     } else {
       stuStatScore.textContent = `${profile.effectiveScore}%`;
-      stuStatScoreNote.textContent = profile.actualScore !== null ? "Actual Final Score" : "Estimated Final Score";
+      stuStatScoreNote.textContent =
+        profile.actualScore !== null ? "Actual Final Score" : "Estimated Final Score";
       stuStatGrade.textContent = profile.grade;
       stuStatAttendance.textContent = `${profile.attendance}%`;
       stuStatRisk.textContent = profile.riskLevel;
@@ -879,7 +757,6 @@ document.addEventListener("DOMContentLoaded", () => {
       stuReasons.innerHTML = profile.reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join("");
       stuTips.innerHTML = profile.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("");
 
-      // Sync personal calculator sliders with student's real numbers
       stuSimAtt.value = profile.attendance;
       stuSimAssign.value = profile.assignment;
       stuSimQuiz.value = profile.quiz;
@@ -931,51 +808,83 @@ document.addEventListener("DOMContentLoaded", () => {
     clearError(signupError);
 
     const name = signupName.value.trim();
-    const identifier = signupIdentifier.value.trim();
     const extra = signupExtra.value.trim();
     const password = signupPassword.value;
 
-    if (!name || !identifier || !extra || !password) {
-      showError(signupError, "Please fill in all fields to create your account.");
-      return;
-    }
-
-    if (password.length < 4) {
-      showError(signupError, "Password must be at least 4 characters long.");
-      return;
-    }
-
-    const listKey = selectedRole === "student" ? "students" : "teachers";
-    const exists = accounts[listKey].some(
-      (acc) => acc.identifier.toLowerCase() === identifier.toLowerCase()
-    );
-    if (exists) {
-      showError(
-        signupError,
-        selectedRole === "student"
-          ? `An account with Roll Number "${identifier}" already exists.`
-          : `An account with "${identifier}" already exists.`
+    if (selectedRole === "student") {
+      const rollNo = signupRollNo.value.trim();
+      if (!name || !rollNo || !extra || !password) {
+        showError(signupError, "Please fill in all fields to create your student account.");
+        return;
+      }
+      if (password.length < 4) {
+        showError(signupError, "Password must be at least 4 characters long.");
+        return;
+      }
+      const exists = accounts.students.some(
+        (acc) => acc.rollNo.toLowerCase() === rollNo.toLowerCase()
       );
-      return;
+      if (exists) {
+        showError(signupError, `An account with Roll Number "${rollNo}" already exists.`);
+        return;
+      }
+
+      const newAccount = {
+        name,
+        rollNo,
+        semester: extra,
+        passwordHash: simpleLocalHash(password)
+      };
+      accounts.students.push(newAccount);
+      saveAccounts(accounts);
+
+      showToast(`Student account created! Login anytime with "${rollNo}".`);
+      enterSession({
+        role: "student",
+        name: newAccount.name,
+        rollNo: newAccount.rollNo,
+        semester: newAccount.semester,
+        isDemo: false
+      });
+    } else {
+      // Teacher signup: Teacher Name + Subject Name + Password
+      if (!name || !extra || !password) {
+        showError(signupError, "Please enter teacher name, subject name, and password.");
+        return;
+      }
+      if (password.length < 4) {
+        showError(signupError, "Password must be at least 4 characters long.");
+        return;
+      }
+      const exists = accounts.teachers.some(
+        (acc) =>
+          acc.name.toLowerCase() === name.toLowerCase() &&
+          acc.subject.toLowerCase() === extra.toLowerCase()
+      );
+      if (exists) {
+        showError(
+          signupError,
+          `A teacher account for "${name}" (${extra}) already exists.`
+        );
+        return;
+      }
+
+      const newAccount = {
+        name,
+        subject: extra,
+        passwordHash: simpleLocalHash(password)
+      };
+      accounts.teachers.push(newAccount);
+      saveAccounts(accounts);
+
+      showToast(`Teacher account created for ${name} (${extra}).`);
+      enterSession({
+        role: "teacher",
+        name: newAccount.name,
+        subject: newAccount.subject,
+        isDemo: false
+      });
     }
-
-    const newAccount = {
-      name,
-      identifier,
-      extra,
-      passwordHash: simpleLocalHash(password)
-    };
-    accounts[listKey].push(newAccount);
-    saveAccounts(accounts);
-
-    showToast(`Account created! Use "${identifier}" & your password to login anytime.`);
-    enterSession({
-      role: selectedRole,
-      name: newAccount.name,
-      identifier: newAccount.identifier,
-      extra: newAccount.extra,
-      isDemo: false
-    });
   });
 
   loginForm.addEventListener("submit", (event) => {
@@ -985,37 +894,68 @@ document.addEventListener("DOMContentLoaded", () => {
     const identifier = loginIdentifier.value.trim();
     const password = loginPassword.value;
 
-    if (!identifier || !password) {
-      showError(loginError, "Please enter your ID and password.");
-      return;
-    }
+    if (selectedRole === "student") {
+      if (!identifier || !password) {
+        showError(loginError, "Please enter your Roll Number and password.");
+        return;
+      }
 
-    const listKey = selectedRole === "student" ? "students" : "teachers";
-    const match = accounts[listKey].find(
-      (acc) => acc.identifier.toLowerCase() === identifier.toLowerCase()
-    );
-
-    if (!match) {
-      showError(
-        loginError,
-        'Account not found. Click "Create Account" to register first, or use "Take a Demo".'
+      const match = accounts.students.find(
+        (acc) => acc.rollNo.toLowerCase() === identifier.toLowerCase()
       );
-      return;
-    }
+      if (!match) {
+        showError(
+          loginError,
+          'Student account not found. Click "Create Account" first, or use "Take a Demo".'
+        );
+        return;
+      }
+      if (match.passwordHash !== simpleLocalHash(password)) {
+        showError(loginError, "Incorrect password. Please try again.");
+        return;
+      }
 
-    if (match.passwordHash !== simpleLocalHash(password)) {
-      showError(loginError, "Incorrect password. Please try again.");
-      return;
-    }
+      showToast(`Welcome back, ${match.name}!`);
+      enterSession({
+        role: "student",
+        name: match.name,
+        rollNo: match.rollNo,
+        semester: match.semester,
+        isDemo: false
+      });
+    } else {
+      // Teacher login: Teacher Name + Subject Name + Password
+      const subject = loginSubject.value.trim();
+      if (!identifier || !subject || !password) {
+        showError(loginError, "Please enter teacher name, subject name, and password.");
+        return;
+      }
 
-    showToast(`Welcome back, ${match.name}!`);
-    enterSession({
-      role: selectedRole,
-      name: match.name,
-      identifier: match.identifier,
-      extra: match.extra,
-      isDemo: false
-    });
+      const match = accounts.teachers.find(
+        (acc) =>
+          acc.name.toLowerCase() === identifier.toLowerCase() &&
+          acc.subject.toLowerCase() === subject.toLowerCase()
+      );
+      if (!match) {
+        showError(
+          loginError,
+          'Teacher account not found for that name and subject. Click "Create Account" first, or use "Take a Demo".'
+        );
+        return;
+      }
+      if (match.passwordHash !== simpleLocalHash(password)) {
+        showError(loginError, "Incorrect password. Please try again.");
+        return;
+      }
+
+      showToast(`Welcome back, ${match.name} (${match.subject})!`);
+      enterSession({
+        role: "teacher",
+        name: match.name,
+        subject: match.subject,
+        isDemo: false
+      });
+    }
   });
 
   takeDemoBtn.addEventListener("click", () => {
@@ -1024,13 +964,11 @@ document.addEventListener("DOMContentLoaded", () => {
         ? "Entered Student Demo Dashboard."
         : "Entered Teacher Demo Dashboard."
     );
-    enterSession({
-      role: selectedRole,
-      name: selectedRole === "student" ? "Demo Student" : "Demo Teacher",
-      identifier: selectedRole === "student" ? "DEMO-STUDENT" : "DEMO-TEACHER",
-      extra: "",
-      isDemo: true
-    });
+    enterSession(
+      selectedRole === "student"
+        ? { role: "student", name: "Demo Student", rollNo: "DEMO-STUDENT", semester: "", isDemo: true }
+        : { role: "teacher", name: "Demo Teacher", subject: "", isDemo: true }
+    );
   });
 
   teacherLogoutBtn.addEventListener("click", logout);
@@ -1044,74 +982,6 @@ document.addEventListener("DOMContentLoaded", () => {
     btn.addEventListener("click", () => switchStudentTab(btn.dataset.studentTab));
   });
 
-  // Teacher: Subject CRUD
-  subjectForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    clearError(subjectError);
-
-    const name = subjectNameInput.value.trim();
-    const code = subjectCodeInput.value.trim();
-    const teacherName = subjectTeacherInput.value.trim();
-    const creditHours = Number(subjectCreditsInput.value);
-
-    if (!name || !code || !teacherName) {
-      showError(subjectError, "Please enter subject name, code, and assigned teacher name.");
-      return;
-    }
-
-    if (Number.isNaN(creditHours) || creditHours < 1 || creditHours > 6) {
-      showError(subjectError, "Credit hours must be between 1 and 6.");
-      return;
-    }
-
-    const duplicate = subjects.find(
-      (s) => s.code.toLowerCase() === code.toLowerCase() && s.id !== editingSubjectId
-    );
-    if (duplicate) {
-      showError(subjectError, `Subject code "${code}" already exists.`);
-      return;
-    }
-
-    const wasEditing = Boolean(editingSubjectId);
-    if (wasEditing) {
-      subjects = subjects.map((s) =>
-        s.id === editingSubjectId ? { ...s, name, code, teacherName, creditHours } : s
-      );
-    } else {
-      subjects.push({ id: `sub-${Date.now()}`, name, code, teacherName, creditHours });
-    }
-
-    saveSubjects(subjects);
-    resetSubjectForm();
-    refreshDataPipeline();
-    showToast(
-      wasEditing
-        ? `${name} updated.`
-        : `${name} assigned to ${teacherName}.`
-    );
-  });
-
-  cancelSubjectEditBtn.addEventListener("click", resetSubjectForm);
-
-  subjectsTableBody.addEventListener("click", (event) => {
-    const btn = event.target.closest("button[data-subject-action]");
-    if (!btn) return;
-    const { subjectAction, id } = btn.dataset;
-
-    if (subjectAction === "edit") {
-      startEditSubject(id);
-    } else if (subjectAction === "delete") {
-      const target = subjects.find((s) => s.id === id);
-      if (target && confirm(`Delete subject "${target.name}"?`)) {
-        subjects = subjects.filter((s) => s.id !== id);
-        if (editingSubjectId === id) resetSubjectForm();
-        saveSubjects(subjects);
-        refreshDataPipeline();
-        showToast(`${target.name} removed.`);
-      }
-    }
-  });
-
   // Teacher: Student CRUD
   studentForm.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -1120,7 +990,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const name = studentNameInput.value.trim();
     const rollNo = rollNoInput.value.trim();
     const semester = semesterInput.value.trim();
-    const subjectId = studentSubjectSelect.value;
     const studyHours = Number(studyHoursInput.value);
     const attendance = Number(attendanceInput.value);
     const assignment = Number(assignmentInput.value);
@@ -1165,7 +1034,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (wasEditing) {
       students = students.map((s) =>
         s.id === editingStudentId
-          ? { ...s, name, rollNo, semester, subjectId, attendance, assignment, quiz, midterm, studyHours, actualFinal }
+          ? { ...s, name, rollNo, semester, attendance, assignment, quiz, midterm, studyHours, actualFinal }
           : s
       );
     } else {
@@ -1174,7 +1043,6 @@ document.addEventListener("DOMContentLoaded", () => {
         rollNo,
         name,
         semester,
-        subjectId,
         attendance,
         assignment,
         quiz,
@@ -1240,7 +1108,7 @@ document.addEventListener("DOMContentLoaded", () => {
     appendChatMessage(
       chatLog,
       "bot",
-      AIEngine.answerTeacherQuery(query, enrichedStudents, currentModel, subjects)
+      AIEngine.answerTeacherQuery(query, enrichedStudents, currentModel, activeSession)
     );
     chatInput.value = "";
   });
@@ -1252,7 +1120,7 @@ document.addEventListener("DOMContentLoaded", () => {
       appendChatMessage(
         chatLog,
         "bot",
-        AIEngine.answerTeacherQuery(query, enrichedStudents, currentModel, subjects)
+        AIEngine.answerTeacherQuery(query, enrichedStudents, currentModel, activeSession)
       );
     });
   });
@@ -1266,7 +1134,7 @@ document.addEventListener("DOMContentLoaded", () => {
     appendChatMessage(
       stuChatLog,
       "bot",
-      AIEngine.answerStudentQuery(query, getActiveStudentProfile(), subjects)
+      AIEngine.answerStudentQuery(query, getActiveStudentProfile())
     );
     stuChatInput.value = "";
   });
@@ -1278,7 +1146,7 @@ document.addEventListener("DOMContentLoaded", () => {
       appendChatMessage(
         stuChatLog,
         "bot",
-        AIEngine.answerStudentQuery(query, getActiveStudentProfile(), subjects)
+        AIEngine.answerStudentQuery(query, getActiveStudentProfile())
       );
     });
   });
