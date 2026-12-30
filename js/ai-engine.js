@@ -1,15 +1,14 @@
 // Intelligent Analytics Engine (real-time, zero hardcoded sample data)
-// 1. Adaptive Linear Regression (Gradient Descent) -> trains live on your real labeled records
+// 1. Adaptive Linear Regression (Gradient Descent) -> trains live on real labeled records
 // 2. Rule-Based Expert System -> risk detection & personalized study recommendations
 // 3. K-Means Clustering (k = 3) -> automatic performance grouping
-// 4. Intent-Based Smart Assistant -> natural-language Q&A over live student records
+// 4. Role-Aware Smart Assistant -> Teacher (class + subjects) & Student (personal + subjects)
 
 const AIEngine = (() => {
   const FEATURE_LABELS = ["Attendance", "Assignments", "Quizzes", "Midterm", "Study Hours"];
   const MIN_LABELED_FOR_TRAINING = 3;
 
   // Transparent academic baseline weights used before 3 real records have an Actual Final Score.
-  // Study Hours weight operates on studyHours / 20 scale (e.g. 20 hrs -> full bonus).
   const BASELINE_WEIGHTS = [0.18, 0.22, 0.18, 0.34, 0.08];
   const BASELINE_BIAS = 0.0;
 
@@ -80,7 +79,6 @@ const AIEngine = (() => {
       bias -= learningRate * (gradB / n);
     }
 
-    // Compute Mean Absolute Error (MAE) on the real labeled records
     let absErrorSum = 0;
     for (let i = 0; i < n; i++) {
       let pred = bias;
@@ -321,7 +319,7 @@ const AIEngine = (() => {
   }
 
   // -------------------------------------------------------
-  // Full Real-Time Class Evaluation
+  // Full Real-Time Evaluation
   // -------------------------------------------------------
   function evaluateAllStudents(students) {
     const model = trainModel(students);
@@ -360,15 +358,40 @@ const AIEngine = (() => {
   }
 
   // -------------------------------------------------------
-  // 4. Smart Assistant (Intent-Based NLP on Live Records)
+  // Helper: Subjects & Teachers summary text
   // -------------------------------------------------------
+  function answerSubjectsQuery(query, subjects) {
+    if (subjects.length === 0) {
+      return "No subjects have been added yet. Teachers can add subjects and assigned teachers from the 'Subjects & Teachers' tab.";
+    }
+
+    const matchedSubject = subjects.find(
+      (sub) =>
+        query.includes(sub.name.toLowerCase()) ||
+        (sub.code && query.includes(sub.code.toLowerCase())) ||
+        query.includes(sub.teacherName.toLowerCase())
+    );
+
+    if (matchedSubject && (query.includes("who teaches") || query.includes("teacher") || query.includes(matchedSubject.code.toLowerCase()))) {
+      return `${matchedSubject.name} (${matchedSubject.code || "No Code"}) is taught by ${matchedSubject.teacherName} (${matchedSubject.creditHours || 3} credit hrs).`;
+    }
+
+    const lines = subjects.map(
+      (sub) =>
+        `- ${sub.name}${sub.code ? ` (${sub.code})` : ""} — Teacher: ${sub.teacherName} (${sub.creditHours || 3} Cr)`
+    );
+    return `Subjects & Teachers (${subjects.length}):\n${lines.join("\n")}`;
+  }
+
   function formatStudentSummary(s) {
     const scoreLine =
       s.actualScore !== null
         ? `Actual Final: ${s.actualScore}% (${s.grade}) | Predicted: ${s.predictedScore}%`
         : `Predicted Final: ${s.predictedScore}% (${s.predictedGrade})`;
+    const subjectLine = s.subjectLabel ? `Subject: ${s.subjectLabel}\n` : "";
     return (
       `${s.name} (${s.rollNo}) — Sem ${s.semester}\n` +
+      subjectLine +
       `${scoreLine}\n` +
       `Attendance: ${s.attendance}% | Midterm: ${s.midterm}% | Study: ${s.studyHours} hrs/wk\n` +
       `Risk: ${s.riskLevel} | Group: ${s.cluster}\n` +
@@ -376,17 +399,29 @@ const AIEngine = (() => {
     );
   }
 
-  function answerQuery(rawQuery, enrichedStudents, model) {
+  // -------------------------------------------------------
+  // 4A. Teacher Smart Assistant (Full Class + Subjects)
+  // -------------------------------------------------------
+  function answerTeacherQuery(rawQuery, enrichedStudents, model, subjects = []) {
     const query = rawQuery.trim().toLowerCase();
     if (!query) {
-      return "Please enter a question — for example: 'Who is at risk?', 'Top student?', 'Class average?', or a student's name.";
+      return "Please enter a question — e.g. 'Who is at risk?', 'Subjects list', 'Top student?', or a student's name.";
+    }
+
+    if (
+      query.includes("subject") ||
+      query.includes("course") ||
+      query.includes("teacher") ||
+      query.includes("teaches") ||
+      query.includes("faculty")
+    ) {
+      return answerSubjectsQuery(query, subjects);
     }
 
     if (enrichedStudents.length === 0) {
-      return "No student records have been added yet. Add your first real student in the form above, and I will analyze their data immediately!";
+      return "No student records have been added yet. Add a student in 'Overview & Roster' to see live analytics here.";
     }
 
-    // 1. Direct lookup by full name, first name, or roll number
     const matchedStudent = enrichedStudents.find((s) => {
       const fullName = s.name.toLowerCase();
       const firstName = fullName.split(/\s+/)[0];
@@ -401,12 +436,10 @@ const AIEngine = (() => {
       return formatStudentSummary(matchedStudent);
     }
 
-    // 2. Semester filter lookup
     if (query.includes("semester") || query.includes("sem ")) {
-      const semMatches = enrichedStudents.filter((s) => {
-        const sem = s.semester.toLowerCase();
-        return sem && query.includes(sem);
-      });
+      const semMatches = enrichedStudents.filter(
+        (s) => s.semester && query.includes(s.semester.toLowerCase())
+      );
       if (semMatches.length > 0) {
         const lines = semMatches.map(
           (s) => `- ${s.name} (${s.rollNo}): ${s.effectiveScore}% (${s.riskLevel})`
@@ -415,13 +448,7 @@ const AIEngine = (() => {
       }
     }
 
-    // 3. Risk query
-    if (
-      query.includes("at risk") ||
-      query.includes("risk") ||
-      query.includes("weak") ||
-      query.includes("danger")
-    ) {
+    if (query.includes("at risk") || query.includes("risk") || query.includes("weak") || query.includes("danger")) {
       const highRisk = enrichedStudents.filter((s) => s.riskLevel === "High Risk");
       const medRisk = enrichedStudents.filter((s) => s.riskLevel === "Medium Risk");
       if (highRisk.length === 0 && medRisk.length === 0) {
@@ -443,7 +470,6 @@ const AIEngine = (() => {
       return parts.join("\n\n");
     }
 
-    // 4. Pass / Fail count
     if (query.includes("pass") || query.includes("fail")) {
       const passed = enrichedStudents.filter((s) => s.effectiveScore >= 50);
       const failed = enrichedStudents.filter((s) => s.effectiveScore < 50);
@@ -455,17 +481,15 @@ const AIEngine = (() => {
       return msg;
     }
 
-    // 5. Lowest performer
     if (query.includes("lowest") || query.includes("worst") || query.includes("bottom")) {
       const sorted = [...enrichedStudents].sort((a, b) => a.effectiveScore - b.effectiveScore);
       const bottom = sorted.slice(0, Math.min(3, sorted.length));
       return (
-        `Lowest Scoring Students:\n` +
+        "Lowest Scoring Students:\n" +
         bottom.map((s, i) => `${i + 1}. ${s.name} — ${s.effectiveScore}% (${s.riskLevel})`).join("\n")
       );
     }
 
-    // 6. Top performers
     if (
       query.includes("top") ||
       query.includes("best") ||
@@ -476,12 +500,11 @@ const AIEngine = (() => {
       const sorted = [...enrichedStudents].sort((a, b) => b.effectiveScore - a.effectiveScore);
       const top = sorted.slice(0, Math.min(3, sorted.length));
       return (
-        `Top Performers:\n` +
+        "Top Performers:\n" +
         top.map((s, i) => `${i + 1}. ${s.name} — ${s.effectiveScore}% (${s.grade})`).join("\n")
       );
     }
 
-    // 7. Total count / all students
     if (query.includes("how many") || query.includes("total") || query.includes("count") || query.includes("all students")) {
       const list = enrichedStudents
         .slice(0, 10)
@@ -489,10 +512,9 @@ const AIEngine = (() => {
         .join("\n");
       const extra =
         enrichedStudents.length > 10 ? `\n...and ${enrichedStudents.length - 10} more.` : "";
-      return `Total Students: ${enrichedStudents.length}\n${list}${extra}`;
+      return `Total Students: ${enrichedStudents.length} | Subjects: ${subjects.length}\n${list}${extra}`;
     }
 
-    // 8. Class average / overview
     if (
       query.includes("average") ||
       query.includes("avg") ||
@@ -506,7 +528,7 @@ const AIEngine = (() => {
       const avgHrs = enrichedStudents.reduce((sum, s) => sum + s.studyHours, 0) / n;
       const highCount = enrichedStudents.filter((s) => s.riskLevel === "High Risk").length;
       return (
-        `Live Class Summary (${n} students):\n` +
+        `Live Class Summary (${n} students, ${subjects.length} subjects):\n` +
         `- Avg Score: ${avgScore.toFixed(1)}%\n` +
         `- Avg Attendance: ${avgAtt.toFixed(1)}%\n` +
         `- Avg Study Time: ${avgHrs.toFixed(1)} hrs/week\n` +
@@ -514,7 +536,6 @@ const AIEngine = (() => {
       );
     }
 
-    // 9. Clusters / groups
     if (query.includes("cluster") || query.includes("group")) {
       const counts = { "High Performers": 0, "Steady Learners": 0, "Need Support": 0 };
       enrichedStudents.forEach((s) => {
@@ -528,47 +549,92 @@ const AIEngine = (() => {
       );
     }
 
-    // 10. Model / prediction info
     if (query.includes("model") || query.includes("weight") || query.includes("predict") || query.includes("train")) {
       if (model.mode === "live") {
         return (
           `Live Regression Model is ACTIVE!\n` +
-          `Trained on ${model.trainedOn} of your real student records (MAE: ±${model.mae}%).\n` +
-          `Every time you add/edit a student with an Actual Final Score, the model retrains automatically.`
+          `Trained on ${model.trainedOn} real student record(s) (MAE: ±${model.mae}%).\n` +
+          `The model retrains automatically whenever labeled final scores change.`
         );
       }
       return (
-        `Currently using balanced baseline weights (${model.trainedOn}/${model.minRequired} actual final scores recorded).\n` +
-        `Tip: Enter the optional 'Actual Final Score' for at least ${model.minRequired} real students and the model will automatically train live on your own class data!`
-      );
-    }
-
-    // 11. Study tips / help
-    if (query.includes("tip") || query.includes("advice") || query.includes("improve") || query.includes("attendance")) {
-      return (
-        "Quick Improvement Tips:\n" +
-        "1. Keep attendance above 80%.\n" +
-        "2. Do 20 min short revision after each lecture.\n" +
-        "3. Start assignments early and practice mock tests before exams.\n" +
-        "4. Use the What-If Simulator above to test score targets in real time."
+        `Using balanced baseline weights (${model.trainedOn}/${model.minRequired} actual final scores entered).\n` +
+        `Add optional 'Actual Final Score' for ${model.minRequired}+ students to activate live retraining.`
       );
     }
 
     if (query.includes("help") || query.includes("hi") || query.includes("hello") || query.includes("salam")) {
       return (
-        `Hello! I am analyzing your ${enrichedStudents.length} live student record(s). Ask:\n` +
-        "- 'Who is at risk?'\n" +
-        "- 'Top student?' / 'Lowest student?'\n" +
-        "- 'Pass fail status'\n" +
-        "- 'Class average?' / 'Model status'\n" +
-        "- Or type any student's name or roll number!"
+        `Hello! Analyzing ${enrichedStudents.length} student(s) and ${subjects.length} subject(s). Ask:\n` +
+        "- 'Who is at risk?' / 'Top student?' / 'Lowest?'\n" +
+        "- 'Pass fail status' / 'Class average?'\n" +
+        "- 'List subjects' / 'Who teaches <subject>?'\n" +
+        "- 'Model status' or any student's name/roll no."
       );
     }
 
     return (
-      "I couldn't match that query to a student or command. Try:\n" +
-      "'Who is at risk?', 'Top student?', 'Lowest student?', 'Pass fail', 'Class average?', 'Model status', or a student's name/roll no."
+      "I couldn't match that query. Try: 'Who is at risk?', 'Top student?', 'Pass fail', 'Class average?', 'List subjects', 'Model status', or a student's name."
     );
+  }
+
+  // -------------------------------------------------------
+  // 4B. Student Personal Study Assistant (Privacy-Scoped)
+  // -------------------------------------------------------
+  function answerStudentQuery(rawQuery, studentProfile, subjects = []) {
+    const query = rawQuery.trim().toLowerCase();
+    if (!query) {
+      return "Ask me about your score, attendance, risk status, study plan, or your subjects & teachers!";
+    }
+
+    if (
+      query.includes("subject") ||
+      query.includes("course") ||
+      query.includes("teacher") ||
+      query.includes("teaches")
+    ) {
+      return answerSubjectsQuery(query, subjects);
+    }
+
+    if (!studentProfile) {
+      return (
+        "Your personal academic record has not been added by your teacher yet.\n" +
+        "You can still use the Grade Calculator tab to estimate your target scores, or view Subjects & Teachers."
+      );
+    }
+
+    if (query.includes("score") || query.includes("grade") || query.includes("result") || query.includes("final")) {
+      const label = studentProfile.actualScore !== null ? "Actual Final" : "Estimated Final";
+      return `${label}: ${studentProfile.effectiveScore}% (Grade ${studentProfile.grade}).\nAttendance: ${studentProfile.attendance}% | Midterm: ${studentProfile.midterm}%.`;
+    }
+
+    if (query.includes("risk") || query.includes("status") || query.includes("safe") || query.includes("fail")) {
+      return `Your Risk Status: ${studentProfile.riskLevel}\nReason: ${studentProfile.reasons[0]}`;
+    }
+
+    if (query.includes("attendance")) {
+      return `Your Attendance: ${studentProfile.attendance}%.\n${
+        studentProfile.attendance >= 75
+          ? "Great job staying above the 75% requirement!"
+          : "Try to attend all upcoming classes to reach at least 75% attendance."
+      }`;
+    }
+
+    if (query.includes("tip") || query.includes("plan") || query.includes("improve") || query.includes("weak") || query.includes("advice")) {
+      return "Your Personalized Study Plan:\n" + studentProfile.tips.map((t, i) => `${i + 1}. ${t}`).join("\n");
+    }
+
+    if (query.includes("help") || query.includes("hi") || query.includes("hello") || query.includes("salam")) {
+      return (
+        "Hi! I'm your personal Study Assistant. Ask:\n" +
+        "- 'My score and grade?'\n" +
+        "- 'My risk status?'\n" +
+        "- 'How can I improve?'\n" +
+        "- 'My subjects and teachers'"
+      );
+    }
+
+    return "Try asking: 'My score?', 'My risk status?', 'My attendance?', 'Study plan', or 'My subjects & teachers'.";
   }
 
   return {
@@ -578,6 +644,7 @@ const AIEngine = (() => {
     analyzeRiskAndTips,
     runKMeansClustering,
     evaluateAllStudents,
-    answerQuery
+    answerTeacherQuery,
+    answerStudentQuery
   };
 })();
