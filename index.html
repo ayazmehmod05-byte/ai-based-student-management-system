@@ -20,7 +20,7 @@
           </svg>
         </div>
         <h1>Student Management System</h1>
-        <p class="portal-subtitle">Choose your portal to continue with real-time records, subjects, and academic insights</p>
+        <p class="portal-subtitle">Choose your portal to continue with real-time records and academic insights</p>
       </div>
 
       <div class="role-grid">
@@ -32,7 +32,7 @@
             </svg>
           </div>
           <h2>Student Portal</h2>
-          <p>Sign in with your Roll Number and password to view your grades, subjects, teachers, and study plan.</p>
+          <p>Sign in with your Roll Number and password to view your grades, attendance, and personal study plan.</p>
           <span class="role-cta">Continue as Student &rarr;</span>
         </button>
 
@@ -44,7 +44,7 @@
             </svg>
           </div>
           <h2>Teacher Portal</h2>
-          <p>Manage multiple students, assign subjects with teachers, track class risk alerts, and view analytics.</p>
+          <p>Sign in with your name, subject, and password to manage students, track risk alerts, and view class analytics.</p>
           <span class="role-cta">Continue as Teacher &rarr;</span>
         </button>
       </div>
@@ -80,6 +80,11 @@
           <input type="text" id="loginIdentifier" placeholder="e.g. CS-2026-001" required />
         </div>
 
+        <div id="loginSubjectGroup" class="form-group mb-sm" hidden>
+          <label for="loginSubject">Subject Name</label>
+          <input type="text" id="loginSubject" placeholder="e.g. Artificial Intelligence" />
+        </div>
+
         <div class="form-group mb-sm">
           <label for="loginPassword">Password</label>
           <input type="password" id="loginPassword" placeholder="Enter your password" required />
@@ -93,13 +98,13 @@
       <!-- Create Account Form -->
       <form id="signupForm" novalidate hidden>
         <div class="form-group mb-sm">
-          <label for="signupName">Full Name</label>
+          <label id="signupNameLabel" for="signupName">Full Name</label>
           <input type="text" id="signupName" placeholder="Enter your full name" required />
         </div>
 
-        <div class="form-group mb-sm">
-          <label id="signupIdLabel" for="signupIdentifier">Roll Number</label>
-          <input type="text" id="signupIdentifier" placeholder="e.g. CS-2026-001" required />
+        <div id="signupRollGroup" class="form-group mb-sm">
+          <label for="signupRollNo">Roll Number</label>
+          <input type="text" id="signupRollNo" placeholder="e.g. CS-2026-001" />
         </div>
 
         <div class="form-group mb-sm">
@@ -138,10 +143,11 @@
         <div>
           <div class="header-meta-row">
             <span class="header-pill">Teacher Portal</span>
+            <span id="teacherSubjectBadge" class="header-pill header-pill-subject" hidden></span>
             <span id="teacherDemoBadge" class="header-pill header-pill-demo" hidden>Demo Mode</span>
           </div>
           <h1>Student Management System</h1>
-          <p id="teacherWelcomeText" class="subtitle">Manage students, subjects, assigned teachers, and live class analytics</p>
+          <p id="teacherWelcomeText" class="subtitle">Manage student records, track risk alerts, and view live class analytics</p>
         </div>
 
         <div class="header-actions">
@@ -152,7 +158,6 @@
 
       <nav class="container tab-nav" aria-label="Teacher dashboard navigation">
         <button type="button" class="nav-tab active" data-teacher-tab="roster">Overview &amp; Roster</button>
-        <button type="button" class="nav-tab" data-teacher-tab="subjects">Subjects &amp; Teachers</button>
         <button type="button" class="nav-tab" data-teacher-tab="analytics">Analytics &amp; Groups</button>
         <button type="button" class="nav-tab" data-teacher-tab="assistant">Smart Assistant</button>
       </nav>
@@ -161,16 +166,11 @@
     <main class="container main-content">
       <!-- TAB 1: OVERVIEW & ROSTER -->
       <div id="teacherRosterTab" class="tab-panel">
-        <section class="stats-grid stats-grid-5" aria-label="Class overview statistics">
+        <section class="stats-grid" aria-label="Class overview statistics">
           <article class="stat-card">
             <span class="stat-label">Total Students</span>
             <strong id="statTotal" class="stat-value">0</strong>
             <span class="stat-note">Active roster</span>
-          </article>
-          <article class="stat-card">
-            <span class="stat-label">Subjects</span>
-            <strong id="statSubjects" class="stat-value">0</strong>
-            <span class="stat-note">With teachers</span>
           </article>
           <article class="stat-card">
             <span class="stat-label">Avg Score</span>
@@ -183,7 +183,7 @@
             <span class="stat-note">Class average</span>
           </article>
           <article class="stat-card stat-card-alert">
-            <span class="stat-label">At-Risk</span>
+            <span class="stat-label">At-Risk Students</span>
             <strong id="statAtRisk" class="stat-value">0</strong>
             <span class="stat-note">High-risk alerts</span>
           </article>
@@ -217,10 +217,8 @@
                   <input type="text" id="semester" placeholder="e.g. 5th - A" required />
                 </div>
                 <div class="form-group">
-                  <label for="studentSubject">Subject <span class="muted small">(Optional)</span></label>
-                  <select id="studentSubject">
-                    <option value="">General / All Subjects</option>
-                  </select>
+                  <label for="studyHours">Study Hours / Week</label>
+                  <input type="number" id="studyHours" min="0" max="60" step="0.5" value="10" required />
                 </div>
               </div>
 
@@ -246,15 +244,9 @@
                 </div>
               </div>
 
-              <div class="form-row">
-                <div class="form-group">
-                  <label for="studyHours">Study Hours / Week</label>
-                  <input type="number" id="studyHours" min="0" max="60" step="0.5" value="10" required />
-                </div>
-                <div class="form-group">
-                  <label for="actualFinal">Actual Final (%) <span class="muted small">(Optional)</span></label>
-                  <input type="number" id="actualFinal" min="0" max="100" step="0.5" placeholder="Trains live model" />
-                </div>
+              <div class="form-group mb-sm">
+                <label for="actualFinal">Actual Final (%) <span class="muted small">(Optional &mdash; trains live model)</span></label>
+                <input type="number" id="actualFinal" min="0" max="100" step="0.5" placeholder="Leave blank if final not yet held" />
               </div>
 
               <div class="live-preview" aria-live="polite">
@@ -286,7 +278,7 @@
               </div>
 
               <div class="toolbar-controls">
-                <input type="search" id="searchInput" placeholder="Search name, roll no, subject..." aria-label="Search students" />
+                <input type="search" id="searchInput" placeholder="Search name, roll no, semester..." aria-label="Search students" />
                 <select id="riskFilter" aria-label="Filter by risk level">
                   <option value="all">All Risk Levels</option>
                   <option value="Low Risk">Low Risk</option>
@@ -302,7 +294,7 @@
                   <tr>
                     <th>Roll No</th>
                     <th>Name</th>
-                    <th>Subject</th>
+                    <th>Sem</th>
                     <th>Att.</th>
                     <th>Final / Est.</th>
                     <th>Group</th>
@@ -322,78 +314,7 @@
         </div>
       </div>
 
-      <!-- TAB 2: SUBJECTS & TEACHERS -->
-      <div id="teacherSubjectsTab" class="tab-panel" hidden>
-        <div class="workspace-grid">
-          <section class="card" aria-labelledby="subjectFormHeading">
-            <div class="card-header">
-              <h2 id="subjectFormHeading">Add Subject &amp; Teacher</h2>
-              <span class="pill pill-info">Course Management</span>
-            </div>
-
-            <form id="subjectForm" novalidate>
-              <input type="hidden" id="subjectId" />
-
-              <div class="form-group mb-sm">
-                <label for="subjectName">Subject Name</label>
-                <input type="text" id="subjectName" placeholder="e.g. Artificial Intelligence" required />
-              </div>
-
-              <div class="form-row">
-                <div class="form-group">
-                  <label for="subjectCode">Subject Code</label>
-                  <input type="text" id="subjectCode" placeholder="e.g. CS-401" required />
-                </div>
-                <div class="form-group">
-                  <label for="subjectCredits">Credit Hours</label>
-                  <input type="number" id="subjectCredits" min="1" max="6" value="3" required />
-                </div>
-              </div>
-
-              <div class="form-group mb-sm">
-                <label for="subjectTeacher">Assigned Teacher Name</label>
-                <input type="text" id="subjectTeacher" placeholder="e.g. Dr. Sana Ahmed" required />
-              </div>
-
-              <p id="subjectError" class="form-error" role="alert" hidden></p>
-
-              <div class="form-actions">
-                <button type="submit" id="saveSubjectBtn" class="btn btn-primary">Add Subject</button>
-                <button type="button" id="cancelSubjectEditBtn" class="btn btn-secondary" hidden>Cancel Edit</button>
-              </div>
-            </form>
-          </section>
-
-          <section class="card" aria-labelledby="subjectsTableHeading">
-            <div class="card-header">
-              <h2 id="subjectsTableHeading">Assigned Subjects &amp; Teachers</h2>
-              <span id="subjectCountPill" class="pill pill-info">0 Subjects</span>
-            </div>
-
-            <div class="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Code</th>
-                    <th>Subject</th>
-                    <th>Teacher</th>
-                    <th>Credits</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody id="subjectsTableBody"></tbody>
-              </table>
-            </div>
-
-            <div id="subjectsEmptyState" class="empty-state">
-              <strong>No subjects added yet</strong>
-              <p class="muted small">Add subjects along with their assigned teacher. They automatically appear in the student form and Student Portal.</p>
-            </div>
-          </section>
-        </div>
-      </div>
-
-      <!-- TAB 3: ANALYTICS & GROUPS -->
+      <!-- TAB 2: ANALYTICS & GROUPS -->
       <div id="teacherAnalyticsTab" class="tab-panel" hidden>
         <div class="workspace-grid">
           <section class="card" aria-labelledby="clusterHeading">
@@ -466,7 +387,7 @@
         </div>
       </div>
 
-      <!-- TAB 4: TEACHER SMART ASSISTANT -->
+      <!-- TAB 3: TEACHER SMART ASSISTANT -->
       <div id="teacherAssistantTab" class="tab-panel" hidden>
         <section class="card card-narrow" aria-labelledby="chatHeading">
           <div class="card-header">
@@ -482,12 +403,11 @@
             <button type="button" class="chip-btn" data-query="Lowest student?">Lowest?</button>
             <button type="button" class="chip-btn" data-query="Pass fail status">Pass/Fail</button>
             <button type="button" class="chip-btn" data-query="Class average?">Class avg</button>
-            <button type="button" class="chip-btn" data-query="List subjects">Subjects &amp; Teachers</button>
             <button type="button" class="chip-btn" data-query="Model status">Model status</button>
           </div>
 
           <form id="chatForm" class="chat-form">
-            <input type="text" id="chatInput" placeholder="Ask about students, subjects, teachers, risk, or type a name..." autocomplete="off" />
+            <input type="text" id="chatInput" placeholder="Ask about students, grades, risk, or type a name..." autocomplete="off" />
             <button type="submit" class="btn btn-primary">Ask</button>
           </form>
         </section>
@@ -496,7 +416,7 @@
 
     <footer class="site-footer">
       <div class="container">
-        <p>Student Management System &middot; Teacher Portal &middot; Real-time records, subjects &amp; performance analytics</p>
+        <p>Student Management System &middot; Teacher Portal &middot; Real-time records &amp; analytics</p>
       </div>
     </footer>
   </div>
@@ -513,7 +433,7 @@
             <span id="studentDemoBadge" class="header-pill header-pill-demo" hidden>Demo Mode</span>
           </div>
           <h1 id="studentWelcomeName">Student Dashboard</h1>
-          <p id="studentWelcomeMeta" class="subtitle">Personal academic summary, subjects, teachers, and study plan</p>
+          <p id="studentWelcomeMeta" class="subtitle">Personal academic summary, grade calculator, and study plan</p>
         </div>
 
         <div class="header-actions">
@@ -523,7 +443,6 @@
 
       <nav class="container tab-nav" aria-label="Student dashboard navigation">
         <button type="button" class="nav-tab active" data-student-tab="overview">My Overview</button>
-        <button type="button" class="nav-tab" data-student-tab="subjects">My Subjects</button>
         <button type="button" class="nav-tab" data-student-tab="calculator">Grade Calculator</button>
         <button type="button" class="nav-tab" data-student-tab="assistant">Study Assistant</button>
       </nav>
@@ -557,7 +476,7 @@
 
         <div id="studentNoRecordNotice" class="info-banner mt-md" hidden>
           <strong>Your academic record has not been entered by a teacher yet.</strong>
-          <p class="small muted">Once a teacher adds a record matching your Roll Number, your real grades, breakdown, and study plan will appear here automatically. Meanwhile, you can use <strong>Grade Calculator</strong> and check <strong>My Subjects</strong>.</p>
+          <p class="small muted">Once a teacher adds a record matching your Roll Number, your real grades, breakdown, and study plan will appear here automatically. Meanwhile, you can use the <strong>Grade Calculator</strong> tab.</p>
         </div>
 
         <div id="studentDetailGrid" class="workspace-grid mt-md" hidden>
@@ -577,22 +496,7 @@
         </div>
       </div>
 
-      <!-- STUDENT TAB 2: MY SUBJECTS -->
-      <div id="studentSubjectsTab" class="tab-panel" hidden>
-        <section class="card">
-          <div class="card-header">
-            <h2>My Subjects &amp; Teachers</h2>
-            <span id="stuSubjectsCount" class="pill pill-info">0 Subjects</span>
-          </div>
-          <div id="stuSubjectsGrid" class="subject-card-grid"></div>
-          <div id="stuSubjectsEmpty" class="empty-state">
-            <strong>No subjects assigned yet</strong>
-            <p class="muted small">Subjects and their teachers added in the Teacher Portal will appear here automatically.</p>
-          </div>
-        </section>
-      </div>
-
-      <!-- STUDENT TAB 3: GRADE CALCULATOR -->
+      <!-- STUDENT TAB 2: GRADE CALCULATOR -->
       <div id="studentCalculatorTab" class="tab-panel" hidden>
         <section class="card card-narrow">
           <div class="card-header">
@@ -641,7 +545,7 @@
         </section>
       </div>
 
-      <!-- STUDENT TAB 4: STUDY ASSISTANT -->
+      <!-- STUDENT TAB 3: STUDY ASSISTANT -->
       <div id="studentAssistantTab" class="tab-panel" hidden>
         <section class="card card-narrow">
           <div class="card-header">
@@ -656,11 +560,10 @@
             <button type="button" class="chip-btn stu-chip-btn" data-query="My risk status?">Risk status?</button>
             <button type="button" class="chip-btn stu-chip-btn" data-query="My attendance?">Attendance?</button>
             <button type="button" class="chip-btn stu-chip-btn" data-query="Study plan">Study plan</button>
-            <button type="button" class="chip-btn stu-chip-btn" data-query="My subjects and teachers">Subjects &amp; Teachers</button>
           </div>
 
           <form id="stuChatForm" class="chat-form">
-            <input type="text" id="stuChatInput" placeholder="Ask about your score, attendance, subjects, or study plan..." autocomplete="off" />
+            <input type="text" id="stuChatInput" placeholder="Ask about your score, attendance, risk, or study plan..." autocomplete="off" />
             <button type="submit" class="btn btn-primary">Ask</button>
           </form>
         </section>
