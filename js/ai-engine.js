@@ -2,7 +2,7 @@
 // 1. Adaptive Linear Regression (Gradient Descent) -> trains live on real labeled records
 // 2. Rule-Based Expert System -> risk detection & personalized study recommendations
 // 3. K-Means Clustering (k = 3) -> automatic performance grouping
-// 4. Role-Aware Smart Assistant -> Teacher (class + subjects) & Student (personal + subjects)
+// 4. Role-Aware Smart Assistant -> Teacher (class view) & Student (personal view)
 
 const AIEngine = (() => {
   const FEATURE_LABELS = ["Attendance", "Assignments", "Quizzes", "Midterm", "Study Hours"];
@@ -357,41 +357,13 @@ const AIEngine = (() => {
     return { model, enriched, clusters: clustering.groups };
   }
 
-  // -------------------------------------------------------
-  // Helper: Subjects & Teachers summary text
-  // -------------------------------------------------------
-  function answerSubjectsQuery(query, subjects) {
-    if (subjects.length === 0) {
-      return "No subjects have been added yet. Teachers can add subjects and assigned teachers from the 'Subjects & Teachers' tab.";
-    }
-
-    const matchedSubject = subjects.find(
-      (sub) =>
-        query.includes(sub.name.toLowerCase()) ||
-        (sub.code && query.includes(sub.code.toLowerCase())) ||
-        query.includes(sub.teacherName.toLowerCase())
-    );
-
-    if (matchedSubject && (query.includes("who teaches") || query.includes("teacher") || query.includes(matchedSubject.code.toLowerCase()))) {
-      return `${matchedSubject.name} (${matchedSubject.code || "No Code"}) is taught by ${matchedSubject.teacherName} (${matchedSubject.creditHours || 3} credit hrs).`;
-    }
-
-    const lines = subjects.map(
-      (sub) =>
-        `- ${sub.name}${sub.code ? ` (${sub.code})` : ""} — Teacher: ${sub.teacherName} (${sub.creditHours || 3} Cr)`
-    );
-    return `Subjects & Teachers (${subjects.length}):\n${lines.join("\n")}`;
-  }
-
   function formatStudentSummary(s) {
     const scoreLine =
       s.actualScore !== null
         ? `Actual Final: ${s.actualScore}% (${s.grade}) | Predicted: ${s.predictedScore}%`
         : `Predicted Final: ${s.predictedScore}% (${s.predictedGrade})`;
-    const subjectLine = s.subjectLabel ? `Subject: ${s.subjectLabel}\n` : "";
     return (
       `${s.name} (${s.rollNo}) — Sem ${s.semester}\n` +
-      subjectLine +
       `${scoreLine}\n` +
       `Attendance: ${s.attendance}% | Midterm: ${s.midterm}% | Study: ${s.studyHours} hrs/wk\n` +
       `Risk: ${s.riskLevel} | Group: ${s.cluster}\n` +
@@ -400,22 +372,19 @@ const AIEngine = (() => {
   }
 
   // -------------------------------------------------------
-  // 4A. Teacher Smart Assistant (Full Class + Subjects)
+  // 4A. Teacher Smart Assistant (Full Class)
   // -------------------------------------------------------
-  function answerTeacherQuery(rawQuery, enrichedStudents, model, subjects = []) {
+  function answerTeacherQuery(rawQuery, enrichedStudents, model, sessionInfo = null) {
     const query = rawQuery.trim().toLowerCase();
     if (!query) {
-      return "Please enter a question — e.g. 'Who is at risk?', 'Subjects list', 'Top student?', or a student's name.";
+      return "Please enter a question — e.g. 'Who is at risk?', 'Top student?', 'Class average?', or a student's name.";
     }
 
-    if (
-      query.includes("subject") ||
-      query.includes("course") ||
-      query.includes("teacher") ||
-      query.includes("teaches") ||
-      query.includes("faculty")
-    ) {
-      return answerSubjectsQuery(query, subjects);
+    if (query.includes("subject") || query.includes("teacher")) {
+      if (sessionInfo && sessionInfo.subject) {
+        return `Active session: ${sessionInfo.name} — Subject: ${sessionInfo.subject}.`;
+      }
+      return "No specific subject is attached to this demo session.";
     }
 
     if (enrichedStudents.length === 0) {
@@ -512,7 +481,7 @@ const AIEngine = (() => {
         .join("\n");
       const extra =
         enrichedStudents.length > 10 ? `\n...and ${enrichedStudents.length - 10} more.` : "";
-      return `Total Students: ${enrichedStudents.length} | Subjects: ${subjects.length}\n${list}${extra}`;
+      return `Total Students: ${enrichedStudents.length}\n${list}${extra}`;
     }
 
     if (
@@ -528,7 +497,7 @@ const AIEngine = (() => {
       const avgHrs = enrichedStudents.reduce((sum, s) => sum + s.studyHours, 0) / n;
       const highCount = enrichedStudents.filter((s) => s.riskLevel === "High Risk").length;
       return (
-        `Live Class Summary (${n} students, ${subjects.length} subjects):\n` +
+        `Live Class Summary (${n} students):\n` +
         `- Avg Score: ${avgScore.toFixed(1)}%\n` +
         `- Avg Attendance: ${avgAtt.toFixed(1)}%\n` +
         `- Avg Study Time: ${avgHrs.toFixed(1)} hrs/week\n` +
@@ -565,41 +534,31 @@ const AIEngine = (() => {
 
     if (query.includes("help") || query.includes("hi") || query.includes("hello") || query.includes("salam")) {
       return (
-        `Hello! Analyzing ${enrichedStudents.length} student(s) and ${subjects.length} subject(s). Ask:\n` +
+        `Hello! Analyzing ${enrichedStudents.length} student(s). Ask:\n` +
         "- 'Who is at risk?' / 'Top student?' / 'Lowest?'\n" +
         "- 'Pass fail status' / 'Class average?'\n" +
-        "- 'List subjects' / 'Who teaches <subject>?'\n" +
         "- 'Model status' or any student's name/roll no."
       );
     }
 
     return (
-      "I couldn't match that query. Try: 'Who is at risk?', 'Top student?', 'Pass fail', 'Class average?', 'List subjects', 'Model status', or a student's name."
+      "I couldn't match that query. Try: 'Who is at risk?', 'Top student?', 'Pass fail', 'Class average?', 'Model status', or a student's name."
     );
   }
 
   // -------------------------------------------------------
   // 4B. Student Personal Study Assistant (Privacy-Scoped)
   // -------------------------------------------------------
-  function answerStudentQuery(rawQuery, studentProfile, subjects = []) {
+  function answerStudentQuery(rawQuery, studentProfile) {
     const query = rawQuery.trim().toLowerCase();
     if (!query) {
-      return "Ask me about your score, attendance, risk status, study plan, or your subjects & teachers!";
-    }
-
-    if (
-      query.includes("subject") ||
-      query.includes("course") ||
-      query.includes("teacher") ||
-      query.includes("teaches")
-    ) {
-      return answerSubjectsQuery(query, subjects);
+      return "Ask me about your score, attendance, risk status, or study plan!";
     }
 
     if (!studentProfile) {
       return (
         "Your personal academic record has not been added by your teacher yet.\n" +
-        "You can still use the Grade Calculator tab to estimate your target scores, or view Subjects & Teachers."
+        "You can still use the Grade Calculator tab to estimate your target scores."
       );
     }
 
@@ -629,12 +588,12 @@ const AIEngine = (() => {
         "Hi! I'm your personal Study Assistant. Ask:\n" +
         "- 'My score and grade?'\n" +
         "- 'My risk status?'\n" +
-        "- 'How can I improve?'\n" +
-        "- 'My subjects and teachers'"
+        "- 'My attendance?'\n" +
+        "- 'Study plan'"
       );
     }
 
-    return "Try asking: 'My score?', 'My risk status?', 'My attendance?', 'Study plan', or 'My subjects & teachers'.";
+    return "Try asking: 'My score?', 'My risk status?', 'My attendance?', or 'Study plan'.";
   }
 
   return {
