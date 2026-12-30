@@ -3,20 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Student Management System</title>
+  <title>Student Management System</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
   <header class="site-header">
     <div class="container header-inner">
       <div>
-        <span class="badge-tag">Artificial Intelligence Project</span>
-        <h1>AI Student Management System</h1>
-        <p class="subtitle">Simple grade prediction, risk detection, clustering &amp; smart study advisor</p>
+        <h1>Student Management System</h1>
+        <p class="subtitle">Real-time student records, score prediction, performance grouping &amp; smart assistant</p>
       </div>
       <div class="header-actions">
         <button id="exportCsvBtn" class="btn btn-secondary" type="button">Export CSV</button>
-        <button id="resetDataBtn" class="btn btn-outline" type="button">Reset Sample Data</button>
+        <button id="clearDataBtn" class="btn btn-outline" type="button">Clear All Data</button>
       </div>
     </div>
   </header>
@@ -27,22 +26,22 @@
       <article class="stat-card">
         <span class="stat-label">Total Students</span>
         <strong id="statTotal" class="stat-value">0</strong>
-        <span class="stat-note">Enrolled in roster</span>
+        <span class="stat-note">Live roster count</span>
       </article>
       <article class="stat-card">
-        <span class="stat-label">Avg Predicted Score</span>
-        <strong id="statAvgScore" class="stat-value">0%</strong>
-        <span class="stat-note">Linear Regression estimate</span>
+        <span class="stat-label">Avg Score</span>
+        <strong id="statAvgScore" class="stat-value">—</strong>
+        <span id="statAvgNote" class="stat-note">Add records to compute</span>
       </article>
       <article class="stat-card">
         <span class="stat-label">Avg Attendance</span>
-        <strong id="statAvgAttendance" class="stat-value">0%</strong>
-        <span class="stat-note">Across all students</span>
+        <strong id="statAvgAttendance" class="stat-value">—</strong>
+        <span class="stat-note">Across current entries</span>
       </article>
       <article class="stat-card stat-card-alert">
         <span class="stat-label">At-Risk Students</span>
         <strong id="statAtRisk" class="stat-value">0</strong>
-        <span class="stat-note">High-risk expert alerts</span>
+        <span class="stat-note">High-risk alerts</span>
       </article>
     </section>
 
@@ -52,7 +51,7 @@
       <section class="card" aria-labelledby="formHeading">
         <div class="card-header">
           <h2 id="formHeading">Add New Student</h2>
-          <span class="muted small">Metrics scale: 0–100</span>
+          <span class="muted small">Marks scale: 0–100</span>
         </div>
 
         <form id="studentForm" novalidate>
@@ -61,11 +60,11 @@
           <div class="form-row">
             <div class="form-group">
               <label for="studentName">Student Name</label>
-              <input type="text" id="studentName" placeholder="e.g. Ayesha Khan" required />
+              <input type="text" id="studentName" placeholder="Enter full name" required />
             </div>
             <div class="form-group">
               <label for="rollNo">Roll Number</label>
-              <input type="text" id="rollNo" placeholder="e.g. AI-2026-009" required />
+              <input type="text" id="rollNo" placeholder="e.g. CS-2026-001" required />
             </div>
           </div>
 
@@ -102,6 +101,23 @@
             </div>
           </div>
 
+          <div class="form-group mb-sm">
+            <label for="actualFinal">Actual Final Score (%) <span class="muted small">(Optional — trains live prediction model)</span></label>
+            <input type="number" id="actualFinal" min="0" max="100" step="0.5" placeholder="Leave blank if final exam not yet held" />
+          </div>
+
+          <!-- Real-Time Inline Preview -->
+          <div class="live-preview" aria-live="polite">
+            <div>
+              <span class="stat-label">Live Estimate</span>
+              <div class="live-preview-score">
+                <strong id="previewScore">—</strong>
+                <span id="previewGrade" class="grade-chip">—</span>
+              </div>
+            </div>
+            <div id="previewRisk" class="badge badge-low">Low Risk</div>
+          </div>
+
           <p id="formError" class="form-error" role="alert" hidden></p>
 
           <div class="form-actions">
@@ -111,15 +127,15 @@
         </form>
       </section>
 
-      <!-- Right: AI What-If Predictor & Model Info -->
+      <!-- Right: Real-Time What-If Predictor -->
       <section class="card" aria-labelledby="simHeading">
         <div class="card-header">
-          <h2 id="simHeading">AI "What-If" Score Predictor</h2>
-          <span class="pill pill-info">Linear Regression</span>
+          <h2 id="simHeading">What-If Score Simulator</h2>
+          <span id="simModePill" class="pill pill-info">Baseline Model</span>
         </div>
 
         <p class="muted small mb-sm">
-          Move sliders to see how changes affect a student's predicted final grade and risk status in real time.
+          Adjust the sliders to preview how attendance, scores, and study hours change the estimated final grade in real time.
         </p>
 
         <div class="slider-list">
@@ -147,7 +163,7 @@
 
         <div class="sim-output">
           <div class="sim-score-box">
-            <span class="stat-label">Predicted Final</span>
+            <span class="stat-label">Estimated Final</span>
             <strong id="simScore" class="sim-score">0%</strong>
             <span id="simGrade" class="grade-chip">B</span>
           </div>
@@ -166,8 +182,8 @@
     <section class="card" aria-labelledby="tableHeading">
       <div class="table-toolbar">
         <div>
-          <h2 id="tableHeading">Student Roster &amp; AI Predictions</h2>
-          <p class="muted small">Click <strong>AI Insight</strong> on any student for detailed recommendations.</p>
+          <h2 id="tableHeading">Student Records</h2>
+          <p class="muted small">Click <strong>Details</strong> on any record to view full analysis and study plan.</p>
         </div>
 
         <div class="toolbar-controls">
@@ -193,8 +209,8 @@
               <th>Quiz</th>
               <th>Mid</th>
               <th>Hrs/Wk</th>
-              <th>AI Pred.</th>
-              <th>Cluster</th>
+              <th>Final / Est.</th>
+              <th>Group</th>
               <th>Risk</th>
               <th>Actions</th>
             </tr>
@@ -202,58 +218,64 @@
           <tbody id="studentTableBody"></tbody>
         </table>
       </div>
-      <p id="emptyState" class="empty-state" hidden>No matching students found. Add a student or clear the filter.</p>
+      <div id="emptyState" class="empty-state">
+        <strong id="emptyTitle">No student records yet</strong>
+        <p id="emptyDesc" class="muted small">Use the "Add New Student" form above to add your first real entry. Stats, groups, predictions, and assistant replies update automatically in real time.</p>
+      </div>
     </section>
 
-    <!-- Bottom Two-Column: K-Means Clusters + AI Assistant -->
+    <!-- Bottom Two-Column: Performance Groups + Smart Assistant -->
     <div class="workspace-grid">
-      <!-- K-Means Clustering -->
       <section class="card" aria-labelledby="clusterHeading">
         <div class="card-header">
-          <h2 id="clusterHeading">K-Means Student Clusters</h2>
-          <span class="pill pill-info">k = 3 Unsupervised</span>
+          <h2 id="clusterHeading">Performance Groups</h2>
+          <span class="pill pill-info">Auto-Grouped (k = 3)</span>
         </div>
         <p class="muted small mb-sm">
-          Students are automatically grouped into 3 performance clusters based on attendance, marks, and study hours.
+          Students are automatically grouped into 3 tiers based on their real attendance, marks, and study hours.
         </p>
         <div id="clusterContainer" class="cluster-grid"></div>
 
         <div class="model-summary">
-          <h3>Learned Regression Weights</h3>
+          <div class="model-summary-head">
+            <h3>Prediction Model Weights</h3>
+            <span id="modelStatusTag" class="small muted"></span>
+          </div>
           <p id="modelWeightsText" class="muted small"></p>
         </div>
       </section>
 
-      <!-- Simple AI Assistant -->
       <section class="card" aria-labelledby="chatHeading">
         <div class="card-header">
-          <h2 id="chatHeading">AI Study Assistant</h2>
-          <span class="pill pill-info">Intent NLP</span>
+          <h2 id="chatHeading">Smart Assistant</h2>
+          <span class="pill pill-info">Live Data Q&amp;A</span>
         </div>
 
         <div id="chatLog" class="chat-log" aria-live="polite"></div>
 
         <div class="quick-prompts">
-          <button type="button" class="chip-btn" data-query="Who is at risk?">Who is at risk?</button>
+          <button type="button" class="chip-btn" data-query="Who is at risk?">At risk?</button>
           <button type="button" class="chip-btn" data-query="Top student?">Top student?</button>
-          <button type="button" class="chip-btn" data-query="Class average?">Class average?</button>
-          <button type="button" class="chip-btn" data-query="Cluster summary">Cluster summary</button>
+          <button type="button" class="chip-btn" data-query="Lowest student?">Lowest?</button>
+          <button type="button" class="chip-btn" data-query="Pass fail status">Pass/Fail</button>
+          <button type="button" class="chip-btn" data-query="Class average?">Class avg</button>
+          <button type="button" class="chip-btn" data-query="Model status">Model status</button>
         </div>
 
         <form id="chatForm" class="chat-form">
-          <input type="text" id="chatInput" placeholder="Ask about students, grades, risk, or type a name..." autocomplete="off" />
+          <input type="text" id="chatInput" placeholder="Ask about your entries, risk, grades, or type a name..." autocomplete="off" />
           <button type="submit" class="btn btn-primary">Ask</button>
         </form>
       </section>
     </div>
   </main>
 
-  <!-- Student AI Insight Modal -->
+  <!-- Student Insight Modal -->
   <div id="insightModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
     <div class="modal-card">
       <div class="modal-header">
         <div>
-          <span class="badge-tag">AI Student Report</span>
+          <span class="badge-tag modal-tag">Student Report</span>
           <h2 id="modalTitle">Student Name</h2>
           <p id="modalSubtitle" class="muted small"></p>
         </div>
@@ -262,15 +284,15 @@
 
       <div class="modal-stats">
         <div class="modal-stat">
-          <span class="stat-label">Predicted Final</span>
+          <span id="modalScoreLabel" class="stat-label">Estimated Final</span>
           <strong id="modalScore">0%</strong>
         </div>
         <div class="modal-stat">
-          <span class="stat-label">Predicted Grade</span>
+          <span class="stat-label">Grade</span>
           <strong id="modalGrade">-</strong>
         </div>
         <div class="modal-stat">
-          <span class="stat-label">Cluster Group</span>
+          <span class="stat-label">Group</span>
           <strong id="modalCluster">-</strong>
         </div>
         <div class="modal-stat">
@@ -278,6 +300,8 @@
           <div id="modalRisk" class="badge badge-low">Low Risk</div>
         </div>
       </div>
+
+      <div id="modalActualRow" class="actual-compare" hidden></div>
 
       <div class="modal-section">
         <h3>Metric Breakdown</h3>
@@ -290,15 +314,18 @@
       </div>
 
       <div class="modal-section">
-        <h3>Personalized AI Study Plan</h3>
+        <h3>Recommended Study Plan</h3>
         <ul id="modalTips" class="clean-list tips-list"></ul>
       </div>
     </div>
   </div>
 
+  <!-- Smooth Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
   <footer class="site-footer">
     <div class="container">
-      <p>AI-Based Student Management System &middot; Built with pure HTML, CSS &amp; JavaScript for Artificial Intelligence Course</p>
+      <p>Student Management System &middot; Real-time records, analytics &amp; performance assistant</p>
     </div>
   </footer>
 
