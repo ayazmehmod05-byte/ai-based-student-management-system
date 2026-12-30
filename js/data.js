@@ -4,7 +4,8 @@
 const STORAGE_KEYS = {
   students: "sms_students_v4",
   accounts: "sms_accounts_v4",
-  session: "sms_session_v4"
+  session: "sms_session_v4",
+  selfMarks: "sms_student_self_marks_v1"
 };
 
 function readJson(storage, key, fallback) {
@@ -27,7 +28,7 @@ function writeJson(storage, key, value) {
   }
 }
 
-// --- Student Records ---
+// --- Official Teacher Student Records ---
 function loadStudents() {
   const data = readJson(localStorage, STORAGE_KEYS.students, []);
   return Array.isArray(data) ? data : [];
@@ -35,6 +36,27 @@ function loadStudents() {
 
 function saveStudents(students) {
   writeJson(localStorage, STORAGE_KEYS.students, students);
+}
+
+// --- Student Self-Checked Subject Marks (separate from official teacher records) ---
+// Stored as a map: { [rollNoLower]: [ { id, subjectName, attendance, assignment, quiz, midterm, studyHours, actualFinal } ] }
+function loadAllSelfMarks() {
+  const data = readJson(localStorage, STORAGE_KEYS.selfMarks, {});
+  return data && typeof data === "object" && !Array.isArray(data) ? data : {};
+}
+
+function loadSelfMarks(ownerKey) {
+  if (!ownerKey) return [];
+  const all = loadAllSelfMarks();
+  const list = all[ownerKey.toLowerCase()];
+  return Array.isArray(list) ? list : [];
+}
+
+function saveSelfMarks(ownerKey, entries) {
+  if (!ownerKey) return;
+  const all = loadAllSelfMarks();
+  all[ownerKey.toLowerCase()] = entries;
+  writeJson(localStorage, STORAGE_KEYS.selfMarks, all);
 }
 
 // --- Local Accounts (UI preview only — no external database) ---
