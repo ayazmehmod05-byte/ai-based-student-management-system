@@ -1,17 +1,17 @@
-// UI Controller for AI-Based Student Management System
+// UI Controller for Student Management System (100% real-time, zero sample data)
 
 document.addEventListener("DOMContentLoaded", () => {
-  // Train AI Regression Model on historical training dataset
-  const aiModel = AIEngine.trainLinearRegression(TRAINING_DATA);
-
   let students = loadStudents();
+  let currentModel = null;
   let enrichedStudents = [];
   let clusterGroups = {};
   let editingId = null;
+  let toastTimer = null;
 
   // DOM References
   const statTotal = document.getElementById("statTotal");
   const statAvgScore = document.getElementById("statAvgScore");
+  const statAvgNote = document.getElementById("statAvgNote");
   const statAvgAttendance = document.getElementById("statAvgAttendance");
   const statAtRisk = document.getElementById("statAtRisk");
 
@@ -26,6 +26,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const assignmentInput = document.getElementById("assignment");
   const quizInput = document.getElementById("quiz");
   const midtermInput = document.getElementById("midterm");
+  const actualFinalInput = document.getElementById("actualFinal");
+  const previewScore = document.getElementById("previewScore");
+  const previewGrade = document.getElementById("previewGrade");
+  const previewRisk = document.getElementById("previewRisk");
   const formError = document.getElementById("formError");
   const saveBtn = document.getElementById("saveBtn");
   const cancelEditBtn = document.getElementById("cancelEditBtn");
@@ -34,14 +38,18 @@ document.addEventListener("DOMContentLoaded", () => {
   const riskFilter = document.getElementById("riskFilter");
   const studentTableBody = document.getElementById("studentTableBody");
   const emptyState = document.getElementById("emptyState");
+  const emptyTitle = document.getElementById("emptyTitle");
+  const emptyDesc = document.getElementById("emptyDesc");
 
   const clusterContainer = document.getElementById("clusterContainer");
+  const modelStatusTag = document.getElementById("modelStatusTag");
   const modelWeightsText = document.getElementById("modelWeightsText");
 
   const exportCsvBtn = document.getElementById("exportCsvBtn");
-  const resetDataBtn = document.getElementById("resetDataBtn");
+  const clearDataBtn = document.getElementById("clearDataBtn");
 
   // Simulator controls
+  const simModePill = document.getElementById("simModePill");
   const simAttendance = document.getElementById("simAttendance");
   const simAssignment = document.getElementById("simAssignment");
   const simQuiz = document.getElementById("simQuiz");
@@ -68,13 +76,26 @@ document.addEventListener("DOMContentLoaded", () => {
   const closeModalBtn = document.getElementById("closeModalBtn");
   const modalTitle = document.getElementById("modalTitle");
   const modalSubtitle = document.getElementById("modalSubtitle");
+  const modalScoreLabel = document.getElementById("modalScoreLabel");
   const modalScore = document.getElementById("modalScore");
   const modalGrade = document.getElementById("modalGrade");
   const modalCluster = document.getElementById("modalCluster");
   const modalRisk = document.getElementById("modalRisk");
+  const modalActualRow = document.getElementById("modalActualRow");
   const modalBars = document.getElementById("modalBars");
   const modalReasons = document.getElementById("modalReasons");
   const modalTips = document.getElementById("modalTips");
+
+  const toast = document.getElementById("toast");
+
+  function showToast(message) {
+    toast.textContent = message;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.hidden = true;
+    }, 2800);
+  }
 
   function riskBadgeClass(riskLevel) {
     if (riskLevel === "High Risk") return "badge badge-high";
@@ -101,6 +122,31 @@ document.addEventListener("DOMContentLoaded", () => {
     formError.hidden = true;
   }
 
+  function updateLiveFormPreview() {
+    if (!currentModel) return;
+
+    const draft = {
+      attendance: Number(attendanceInput.value) || 0,
+      assignment: Number(assignmentInput.value) || 0,
+      quiz: Number(quizInput.value) || 0,
+      midterm: Number(midtermInput.value) || 0,
+      studyHours: Number(studyHoursInput.value) || 0
+    };
+
+    const actualRaw = actualFinalInput.value.trim();
+    const hasActual = actualRaw !== "" && !Number.isNaN(Number(actualRaw));
+    const est = hasActual
+      ? Math.min(100, Math.max(0, Number(actualRaw)))
+      : AIEngine.predictScore(currentModel, draft);
+    const grade = AIEngine.getLetterGrade(est);
+    const analysis = AIEngine.analyzeRiskAndTips(draft, est);
+
+    previewScore.textContent = hasActual ? `${est}% (Actual)` : `${est}%`;
+    previewGrade.textContent = `Grade ${grade}`;
+    previewRisk.className = riskBadgeClass(analysis.riskLevel);
+    previewRisk.textContent = analysis.riskLevel;
+  }
+
   function resetForm() {
     editingId = null;
     studentForm.reset();
@@ -110,10 +156,12 @@ document.addEventListener("DOMContentLoaded", () => {
     assignmentInput.value = "75";
     quizInput.value = "72";
     midtermInput.value = "70";
+    actualFinalInput.value = "";
     formHeading.textContent = "Add New Student";
     saveBtn.textContent = "Add Student";
     cancelEditBtn.hidden = true;
     clearFormError();
+    updateLiveFormPreview();
   }
 
   function startEdit(studentId) {
@@ -130,11 +178,14 @@ document.addEventListener("DOMContentLoaded", () => {
     assignmentInput.value = target.assignment;
     quizInput.value = target.quiz;
     midtermInput.value = target.midterm;
+    actualFinalInput.value =
+      target.actualFinal !== null && target.actualFinal !== undefined ? target.actualFinal : "";
 
     formHeading.textContent = "Edit Student";
     saveBtn.textContent = "Save Changes";
     cancelEditBtn.hidden = false;
     clearFormError();
+    updateLiveFormPreview();
     studentNameInput.focus();
   }
 
@@ -143,19 +194,24 @@ document.addEventListener("DOMContentLoaded", () => {
     statTotal.textContent = count;
 
     if (count === 0) {
-      statAvgScore.textContent = "0%";
-      statAvgAttendance.textContent = "0%";
+      statAvgScore.textContent = "—";
+      statAvgNote.textContent = "Add records to compute";
+      statAvgAttendance.textContent = "—";
       statAtRisk.textContent = "0";
       return;
     }
 
     const avgScore =
-      enrichedStudents.reduce((sum, s) => sum + s.predictedScore, 0) / count;
+      enrichedStudents.reduce((sum, s) => sum + s.effectiveScore, 0) / count;
     const avgAtt =
       enrichedStudents.reduce((sum, s) => sum + s.attendance, 0) / count;
     const atRisk = enrichedStudents.filter((s) => s.riskLevel === "High Risk").length;
 
     statAvgScore.textContent = `${avgScore.toFixed(1)}%`;
+    statAvgNote.textContent =
+      currentModel.mode === "live"
+        ? `Live model (${currentModel.trainedOn} labeled)`
+        : "Using live records";
     statAvgAttendance.textContent = `${avgAtt.toFixed(1)}%`;
     statAtRisk.textContent = atRisk;
   }
@@ -175,9 +231,30 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     studentTableBody.innerHTML = "";
-    emptyState.hidden = filtered.length > 0;
+
+    if (enrichedStudents.length === 0) {
+      emptyState.hidden = false;
+      emptyTitle.textContent = "No student records yet";
+      emptyDesc.textContent =
+        'Add your first real student using the form above. Stats, groups, predictions, and assistant replies update in real time.';
+      return;
+    }
+
+    if (filtered.length === 0) {
+      emptyState.hidden = false;
+      emptyTitle.textContent = "No matching records";
+      emptyDesc.textContent = "Try clearing the search box or switching the risk filter.";
+      return;
+    }
+
+    emptyState.hidden = true;
 
     filtered.forEach((student) => {
+      const scoreCell =
+        student.actualScore !== null
+          ? `<strong>${student.actualScore}%</strong> <span class="muted">(${student.grade})</span><span class="actual-tag">Actual</span>`
+          : `<strong>${student.predictedScore}%</strong> <span class="muted">(${student.predictedGrade})</span>`;
+
       const tr = document.createElement("tr");
       tr.innerHTML = `
         <td><strong>${escapeHtml(student.rollNo)}</strong></td>
@@ -188,12 +265,12 @@ document.addEventListener("DOMContentLoaded", () => {
         <td>${student.quiz}%</td>
         <td>${student.midterm}%</td>
         <td>${student.studyHours}</td>
-        <td><strong>${student.predictedScore}%</strong> <span class="muted">(${student.predictedGrade})</span></td>
+        <td>${scoreCell}</td>
         <td><span class="cluster-tag">${escapeHtml(student.cluster)}</span></td>
         <td><span class="${riskBadgeClass(student.riskLevel)}">${escapeHtml(student.riskLevel)}</span></td>
         <td>
           <div class="action-group">
-            <button type="button" class="btn btn-sm btn-info-soft" data-action="insight" data-id="${escapeHtml(student.id)}">AI Insight</button>
+            <button type="button" class="btn btn-sm btn-info-soft" data-action="insight" data-id="${escapeHtml(student.id)}">Details</button>
             <button type="button" class="btn btn-sm btn-secondary" data-action="edit" data-id="${escapeHtml(student.id)}">Edit</button>
             <button type="button" class="btn btn-sm btn-danger-soft" data-action="delete" data-id="${escapeHtml(student.id)}">Delete</button>
           </div>
@@ -203,7 +280,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  function renderClusters() {
+  function renderClustersAndModel() {
     const order = ["High Performers", "Steady Learners", "Need Support"];
     clusterContainer.innerHTML = "";
 
@@ -211,8 +288,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const members = clusterGroups[groupName] || [];
       const memberNames =
         members.length > 0
-          ? members.map((m) => m.name.split(" ")[0]).join(", ")
-          : "None yet";
+          ? members.map((m) => m.name.split(/\s+/)[0]).join(", ")
+          : "No students yet";
 
       const card = document.createElement("div");
       card.className = "cluster-card";
@@ -224,22 +301,25 @@ document.addEventListener("DOMContentLoaded", () => {
       clusterContainer.appendChild(card);
     });
 
-    const parts = aiModel.labels.map(
-      (label, i) => `${label}: ${aiModel.weights[i].toFixed(2)}`
+    const parts = currentModel.labels.map(
+      (label, i) => `${label}: ${currentModel.weights[i].toFixed(2)}`
     );
-    modelWeightsText.textContent = `${parts.join("  |  ")}  |  Bias: ${aiModel.bias.toFixed(2)}`;
-  }
+    modelWeightsText.textContent = `${parts.join("  |  ")}  |  Bias: ${currentModel.bias.toFixed(2)}`;
 
-  function refreshAll() {
-    const result = AIEngine.evaluateAllStudents(aiModel, students);
-    enrichedStudents = result.enriched;
-    clusterGroups = result.clusters;
-    renderStats();
-    renderTable();
-    renderClusters();
+    if (currentModel.mode === "live") {
+      modelStatusTag.textContent = `Live trained on ${currentModel.trainedOn} records (MAE ±${currentModel.mae}%)`;
+      simModePill.textContent = `Live Model (${currentModel.trainedOn})`;
+      simModePill.className = "pill pill-live";
+    } else {
+      modelStatusTag.textContent = `Baseline (${currentModel.trainedOn}/${currentModel.minRequired} actual finals added)`;
+      simModePill.textContent = "Baseline Model";
+      simModePill.className = "pill pill-info";
+    }
   }
 
   function updateSimulator() {
+    if (!currentModel) return;
+
     const simStudent = {
       attendance: Number(simAttendance.value),
       assignment: Number(simAssignment.value),
@@ -254,7 +334,7 @@ document.addEventListener("DOMContentLoaded", () => {
     simMidtermVal.textContent = `${simStudent.midterm}%`;
     simHoursVal.textContent = `${simStudent.studyHours} hrs`;
 
-    const pred = AIEngine.predictScore(aiModel, simStudent);
+    const pred = AIEngine.predictScore(currentModel, simStudent);
     const grade = AIEngine.getLetterGrade(pred);
     const analysis = AIEngine.analyzeRiskAndTips(simStudent, pred);
 
@@ -265,17 +345,40 @@ document.addEventListener("DOMContentLoaded", () => {
     simTip.textContent = analysis.tips[0];
   }
 
+  function refreshAll() {
+    const result = AIEngine.evaluateAllStudents(students);
+    currentModel = result.model;
+    enrichedStudents = result.enriched;
+    clusterGroups = result.clusters;
+    renderStats();
+    renderTable();
+    renderClustersAndModel();
+    updateSimulator();
+    updateLiveFormPreview();
+  }
+
   function openInsightModal(studentId) {
     const student = enrichedStudents.find((s) => s.id === studentId);
     if (!student) return;
 
     modalTitle.textContent = student.name;
     modalSubtitle.textContent = `${student.rollNo} · Semester ${student.semester} · ${student.studyHours} study hrs/week`;
-    modalScore.textContent = `${student.predictedScore}%`;
-    modalGrade.textContent = student.predictedGrade;
+    modalScoreLabel.textContent =
+      student.actualScore !== null ? "Actual Final" : "Estimated Final";
+    modalScore.textContent = `${student.effectiveScore}%`;
+    modalGrade.textContent = student.grade;
     modalCluster.textContent = student.cluster;
     modalRisk.className = riskBadgeClass(student.riskLevel);
     modalRisk.textContent = student.riskLevel;
+
+    if (student.actualScore !== null) {
+      const diff = (student.actualScore - student.predictedScore).toFixed(1);
+      const sign = Number(diff) >= 0 ? "+" : "";
+      modalActualRow.textContent = `Model estimate was ${student.predictedScore}% vs Actual ${student.actualScore}% (Difference: ${sign}${diff}%)`;
+      modalActualRow.hidden = false;
+    } else {
+      modalActualRow.hidden = true;
+    }
 
     const metrics = [
       { label: "Attendance", value: student.attendance },
@@ -322,14 +425,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const trimmed = queryText.trim();
     if (!trimmed) return;
     appendChatMessage("user", trimmed);
-    const reply = AIEngine.answerQuery(trimmed, enrichedStudents);
+    const reply = AIEngine.answerQuery(trimmed, enrichedStudents, currentModel);
     appendChatMessage("bot", reply);
     chatInput.value = "";
   }
 
   function exportCsv() {
     if (enrichedStudents.length === 0) {
-      alert("No students available to export.");
+      showToast("Add at least one student before exporting CSV.");
       return;
     }
 
@@ -343,8 +446,9 @@ document.addEventListener("DOMContentLoaded", () => {
       "Midterm",
       "Study Hours",
       "Predicted Final",
+      "Actual Final",
       "Grade",
-      "Cluster",
+      "Group",
       "Risk Level"
     ];
 
@@ -359,7 +463,8 @@ document.addEventListener("DOMContentLoaded", () => {
         s.midterm,
         s.studyHours,
         s.predictedScore,
-        s.predictedGrade,
+        s.actualScore !== null ? s.actualScore : "",
+        s.grade,
         s.cluster,
         s.riskLevel
       ]
@@ -372,11 +477,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "ai-student-predictions.csv";
+    link.download = "student-records.csv";
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+    showToast(`Exported ${enrichedStudents.length} record(s) to CSV.`);
   }
 
   // Event Listeners
@@ -392,6 +498,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const assignment = Number(assignmentInput.value);
     const quiz = Number(quizInput.value);
     const midterm = Number(midtermInput.value);
+    const actualRaw = actualFinalInput.value.trim();
 
     if (!name || !rollNo || !semester) {
       showFormError("Please enter student name, roll number, and semester.");
@@ -409,6 +516,16 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
+    let actualFinal = null;
+    if (actualRaw !== "") {
+      const parsed = Number(actualRaw);
+      if (Number.isNaN(parsed) || parsed < 0 || parsed > 100) {
+        showFormError("Actual final score must be between 0 and 100 (or leave blank).");
+        return;
+      }
+      actualFinal = parsed;
+    }
+
     const duplicate = students.find(
       (s) => s.rollNo.toLowerCase() === rollNo.toLowerCase() && s.id !== editingId
     );
@@ -417,10 +534,11 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    if (editingId) {
+    const wasEditing = Boolean(editingId);
+    if (wasEditing) {
       students = students.map((s) =>
         s.id === editingId
-          ? { ...s, name, rollNo, semester, studyHours, attendance, assignment, quiz, midterm }
+          ? { ...s, name, rollNo, semester, studyHours, attendance, assignment, quiz, midterm, actualFinal }
           : s
       );
     } else {
@@ -433,14 +551,24 @@ document.addEventListener("DOMContentLoaded", () => {
         assignment,
         quiz,
         midterm,
-        studyHours
+        studyHours,
+        actualFinal
       });
     }
 
     saveStudents(students);
     resetForm();
     refreshAll();
+    showToast(
+      wasEditing
+        ? `${name} updated — live stats & predictions refreshed.`
+        : `${name} added — live stats, groups & assistant updated.`
+    );
   });
+
+  [attendanceInput, assignmentInput, quizInput, midtermInput, studyHoursInput, actualFinalInput].forEach(
+    (input) => input.addEventListener("input", updateLiveFormPreview)
+  );
 
   cancelEditBtn.addEventListener("click", resetForm);
 
@@ -463,6 +591,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (editingId === id) resetForm();
         saveStudents(students);
         refreshAll();
+        showToast(`${target.name} removed — analytics updated.`);
       }
     }
   });
@@ -490,19 +619,25 @@ document.addEventListener("DOMContentLoaded", () => {
 
   exportCsvBtn.addEventListener("click", exportCsv);
 
-  resetDataBtn.addEventListener("click", () => {
-    if (confirm("Reset roster back to the 8 default sample students?")) {
-      students = resetStudentsToDefault();
+  clearDataBtn.addEventListener("click", () => {
+    if (students.length === 0) {
+      showToast("Roster is already empty.");
+      return;
+    }
+    if (confirm("Delete all student records from this browser? This cannot be undone.")) {
+      students = clearAllStudents();
       resetForm();
       refreshAll();
+      showToast("All student records cleared.");
     }
   });
 
-  // Initial render
+  // Initial real-time render
   refreshAll();
-  updateSimulator();
   appendChatMessage(
     "bot",
-    "Assalam-o-Alaikum! I am your AI Study Assistant. Ask me 'Who is at risk?', 'Top student?', 'Class average?', or type any student's name."
+    students.length === 0
+      ? "Welcome! No records are loaded yet. Add your first real student above and ask me anything about your class data."
+      : `Welcome back! I am currently analyzing ${students.length} live student record(s). Ask about risk, top/lowest scores, pass/fail status, or any student's name.`
   );
 });
