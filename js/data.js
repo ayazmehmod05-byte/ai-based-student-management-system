@@ -2,10 +2,9 @@
 // Zero sample data. No backend database yet — accounts & records persist locally in the browser.
 
 const STORAGE_KEYS = {
-  students: "sms_students_v3",
-  subjects: "sms_subjects_v3",
-  accounts: "sms_accounts_v3",
-  session: "sms_session_v3"
+  students: "sms_students_v4",
+  accounts: "sms_accounts_v4",
+  session: "sms_session_v4"
 };
 
 function readJson(storage, key, fallback) {
@@ -38,17 +37,9 @@ function saveStudents(students) {
   writeJson(localStorage, STORAGE_KEYS.students, students);
 }
 
-// --- Subjects & Assigned Teachers ---
-function loadSubjects() {
-  const data = readJson(localStorage, STORAGE_KEYS.subjects, []);
-  return Array.isArray(data) ? data : [];
-}
-
-function saveSubjects(subjects) {
-  writeJson(localStorage, STORAGE_KEYS.subjects, subjects);
-}
-
 // --- Local Accounts (UI preview only — no external database) ---
+// Student account: { name, rollNo, semester, passwordHash }
+// Teacher account: { name, subject, passwordHash }
 function loadAccounts() {
   const data = readJson(localStorage, STORAGE_KEYS.accounts, {
     students: [],
