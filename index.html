@@ -7,270 +7,676 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <header class="site-header">
-    <div class="container header-inner">
-      <div>
+  <!-- =========================================================
+       VIEW 1: ROLE SELECTION PORTAL
+       ========================================================= -->
+  <section id="rolePortalView" class="auth-shell">
+    <div class="portal-container">
+      <div class="portal-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 10L12 5 2 10l10 5 10-5z" />
+            <path d="M6 12v5c0 1.66 2.69 3 6 3s6-1.34 6-3v-5" />
+          </svg>
+        </div>
         <h1>Student Management System</h1>
-        <p class="subtitle">Real-time student records, score prediction, performance grouping &amp; smart assistant</p>
+        <p class="portal-subtitle">Choose your portal to continue with real-time records, subjects, and academic insights</p>
       </div>
-      <div class="header-actions">
-        <button id="exportCsvBtn" class="btn btn-secondary" type="button">Export CSV</button>
-        <button id="clearDataBtn" class="btn btn-outline" type="button">Clear All Data</button>
+
+      <div class="role-grid">
+        <button id="selectStudentRoleBtn" type="button" class="role-card">
+          <div class="role-icon role-icon-student" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 20c0-3.8 3.6-6.5 8-6.5s8 2.7 8 6.5" />
+            </svg>
+          </div>
+          <h2>Student Portal</h2>
+          <p>Sign in with your Roll Number and password to view your grades, subjects, teachers, and study plan.</p>
+          <span class="role-cta">Continue as Student &rarr;</span>
+        </button>
+
+        <button id="selectTeacherRoleBtn" type="button" class="role-card">
+          <div class="role-icon role-icon-teacher" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+              <rect x="3" y="4" width="18" height="12" rx="2" />
+              <path d="M8 20h8M12 16v4M7 9h10M7 12h6" />
+            </svg>
+          </div>
+          <h2>Teacher Portal</h2>
+          <p>Manage multiple students, assign subjects with teachers, track class risk alerts, and view analytics.</p>
+          <span class="role-cta">Continue as Teacher &rarr;</span>
+        </button>
       </div>
+
+      <p class="portal-footnote">
+        Separate dashboards ensure teachers manage the full class while students only view their own record.
+      </p>
     </div>
-  </header>
+  </section>
 
-  <main class="container main-content">
-    <!-- Summary Stats -->
-    <section class="stats-grid" aria-label="Class overview statistics">
-      <article class="stat-card">
-        <span class="stat-label">Total Students</span>
-        <strong id="statTotal" class="stat-value">0</strong>
-        <span class="stat-note">Live roster count</span>
-      </article>
-      <article class="stat-card">
-        <span class="stat-label">Avg Score</span>
-        <strong id="statAvgScore" class="stat-value">—</strong>
-        <span id="statAvgNote" class="stat-note">Add records to compute</span>
-      </article>
-      <article class="stat-card">
-        <span class="stat-label">Avg Attendance</span>
-        <strong id="statAvgAttendance" class="stat-value">—</strong>
-        <span class="stat-note">Across current entries</span>
-      </article>
-      <article class="stat-card stat-card-alert">
-        <span class="stat-label">At-Risk Students</span>
-        <strong id="statAtRisk" class="stat-value">0</strong>
-        <span class="stat-note">High-risk alerts</span>
-      </article>
-    </section>
+  <!-- =========================================================
+       VIEW 2: LOGIN / CREATE ACCOUNT SCREEN
+       ========================================================= -->
+  <section id="authView" class="auth-shell" hidden>
+    <div class="auth-card">
+      <button id="backToRolesBtn" type="button" class="link-back">&larr; Back to Portal Selection</button>
 
-    <!-- Main Two-Column Workspace -->
-    <div class="workspace-grid">
-      <!-- Left: Add / Edit Student Form -->
-      <section class="card" aria-labelledby="formHeading">
-        <div class="card-header">
-          <h2 id="formHeading">Add New Student</h2>
-          <span class="muted small">Marks scale: 0–100</span>
+      <div class="auth-head">
+        <span id="authRoleBadge" class="pill pill-info">Student Portal</span>
+        <h1 id="authHeading">Student Login</h1>
+        <p id="authSubheading" class="muted small">Enter your Roll Number and password to access your dashboard.</p>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button id="authTabLogin" type="button" class="auth-tab active" role="tab" aria-selected="true">Login</button>
+        <button id="authTabSignup" type="button" class="auth-tab" role="tab" aria-selected="false">Create Account</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="loginForm" novalidate>
+        <div class="form-group mb-sm">
+          <label id="loginIdLabel" for="loginIdentifier">Roll Number</label>
+          <input type="text" id="loginIdentifier" placeholder="e.g. CS-2026-001" required />
         </div>
 
-        <form id="studentForm" novalidate>
-          <input type="hidden" id="studentId" />
+        <div class="form-group mb-sm">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" placeholder="Enter your password" required />
+        </div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label for="studentName">Student Name</label>
-              <input type="text" id="studentName" placeholder="Enter full name" required />
-            </div>
-            <div class="form-group">
-              <label for="rollNo">Roll Number</label>
-              <input type="text" id="rollNo" placeholder="e.g. CS-2026-001" required />
-            </div>
+        <p id="loginError" class="form-error" role="alert" hidden></p>
+
+        <button type="submit" class="btn btn-primary btn-block">Login</button>
+      </form>
+
+      <!-- Create Account Form -->
+      <form id="signupForm" novalidate hidden>
+        <div class="form-group mb-sm">
+          <label for="signupName">Full Name</label>
+          <input type="text" id="signupName" placeholder="Enter your full name" required />
+        </div>
+
+        <div class="form-group mb-sm">
+          <label id="signupIdLabel" for="signupIdentifier">Roll Number</label>
+          <input type="text" id="signupIdentifier" placeholder="e.g. CS-2026-001" required />
+        </div>
+
+        <div class="form-group mb-sm">
+          <label id="signupExtraLabel" for="signupExtra">Semester / Section</label>
+          <input type="text" id="signupExtra" placeholder="e.g. 5th - A" required />
+        </div>
+
+        <div class="form-group mb-sm">
+          <label for="signupPassword">Create Password</label>
+          <input type="password" id="signupPassword" placeholder="At least 4 characters" required />
+        </div>
+
+        <p id="signupError" class="form-error" role="alert" hidden></p>
+
+        <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+      </form>
+
+      <div class="auth-divider"><span>OR</span></div>
+
+      <button id="takeDemoBtn" type="button" class="btn btn-demo btn-block">
+        Take a Demo
+      </button>
+
+      <p class="auth-note">
+        UI preview mode: created accounts are stored locally in this browser (no external database connected yet).
+      </p>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       VIEW 3: TEACHER DASHBOARD
+       ========================================================= -->
+  <div id="teacherView" class="app-shell" hidden>
+    <header class="site-header">
+      <div class="container header-inner">
+        <div>
+          <div class="header-meta-row">
+            <span class="header-pill">Teacher Portal</span>
+            <span id="teacherDemoBadge" class="header-pill header-pill-demo" hidden>Demo Mode</span>
           </div>
+          <h1>Student Management System</h1>
+          <p id="teacherWelcomeText" class="subtitle">Manage students, subjects, assigned teachers, and live class analytics</p>
+        </div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label for="semester">Semester / Section</label>
-              <input type="text" id="semester" placeholder="e.g. 5th - A" required />
-            </div>
-            <div class="form-group">
-              <label for="studyHours">Study Hours / Week</label>
-              <input type="number" id="studyHours" min="0" max="60" step="0.5" value="10" required />
-            </div>
-          </div>
+        <div class="header-actions">
+          <button id="exportCsvBtn" class="btn btn-secondary" type="button">Export CSV</button>
+          <button id="teacherLogoutBtn" class="btn btn-outline" type="button">Logout</button>
+        </div>
+      </div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label for="attendance">Attendance (%)</label>
-              <input type="number" id="attendance" min="0" max="100" value="80" required />
-            </div>
-            <div class="form-group">
-              <label for="assignment">Assignments (%)</label>
-              <input type="number" id="assignment" min="0" max="100" value="75" required />
-            </div>
-          </div>
+      <nav class="container tab-nav" aria-label="Teacher dashboard navigation">
+        <button type="button" class="nav-tab active" data-teacher-tab="roster">Overview &amp; Roster</button>
+        <button type="button" class="nav-tab" data-teacher-tab="subjects">Subjects &amp; Teachers</button>
+        <button type="button" class="nav-tab" data-teacher-tab="analytics">Analytics &amp; Groups</button>
+        <button type="button" class="nav-tab" data-teacher-tab="assistant">Smart Assistant</button>
+      </nav>
+    </header>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label for="quiz">Quizzes (%)</label>
-              <input type="number" id="quiz" min="0" max="100" value="72" required />
-            </div>
-            <div class="form-group">
-              <label for="midterm">Midterm (%)</label>
-              <input type="number" id="midterm" min="0" max="100" value="70" required />
-            </div>
-          </div>
+    <main class="container main-content">
+      <!-- TAB 1: OVERVIEW & ROSTER -->
+      <div id="teacherRosterTab" class="tab-panel">
+        <section class="stats-grid stats-grid-5" aria-label="Class overview statistics">
+          <article class="stat-card">
+            <span class="stat-label">Total Students</span>
+            <strong id="statTotal" class="stat-value">0</strong>
+            <span class="stat-note">Active roster</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Subjects</span>
+            <strong id="statSubjects" class="stat-value">0</strong>
+            <span class="stat-note">With teachers</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Avg Score</span>
+            <strong id="statAvgScore" class="stat-value">&mdash;</strong>
+            <span id="statAvgNote" class="stat-note">Add records to compute</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Avg Attendance</span>
+            <strong id="statAvgAttendance" class="stat-value">&mdash;</strong>
+            <span class="stat-note">Class average</span>
+          </article>
+          <article class="stat-card stat-card-alert">
+            <span class="stat-label">At-Risk</span>
+            <strong id="statAtRisk" class="stat-value">0</strong>
+            <span class="stat-note">High-risk alerts</span>
+          </article>
+        </section>
 
-          <div class="form-group mb-sm">
-            <label for="actualFinal">Actual Final Score (%) <span class="muted small">(Optional — trains live prediction model)</span></label>
-            <input type="number" id="actualFinal" min="0" max="100" step="0.5" placeholder="Leave blank if final exam not yet held" />
-          </div>
+        <div class="workspace-grid workspace-roster mt-md">
+          <!-- Add / Edit Student Form -->
+          <section class="card" aria-labelledby="formHeading">
+            <div class="card-header">
+              <h2 id="formHeading">Add New Student</h2>
+              <span class="muted small">Marks scale: 0&ndash;100</span>
+            </div>
 
-          <!-- Real-Time Inline Preview -->
-          <div class="live-preview" aria-live="polite">
-            <div>
-              <span class="stat-label">Live Estimate</span>
-              <div class="live-preview-score">
-                <strong id="previewScore">—</strong>
-                <span id="previewGrade" class="grade-chip">—</span>
+            <form id="studentForm" novalidate>
+              <input type="hidden" id="studentId" />
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="studentName">Student Name</label>
+                  <input type="text" id="studentName" placeholder="Enter full name" required />
+                </div>
+                <div class="form-group">
+                  <label for="rollNo">Roll Number</label>
+                  <input type="text" id="rollNo" placeholder="e.g. CS-2026-001" required />
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="semester">Semester / Section</label>
+                  <input type="text" id="semester" placeholder="e.g. 5th - A" required />
+                </div>
+                <div class="form-group">
+                  <label for="studentSubject">Subject <span class="muted small">(Optional)</span></label>
+                  <select id="studentSubject">
+                    <option value="">General / All Subjects</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="attendance">Attendance (%)</label>
+                  <input type="number" id="attendance" min="0" max="100" value="80" required />
+                </div>
+                <div class="form-group">
+                  <label for="assignment">Assignments (%)</label>
+                  <input type="number" id="assignment" min="0" max="100" value="75" required />
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="quiz">Quizzes (%)</label>
+                  <input type="number" id="quiz" min="0" max="100" value="72" required />
+                </div>
+                <div class="form-group">
+                  <label for="midterm">Midterm (%)</label>
+                  <input type="number" id="midterm" min="0" max="100" value="70" required />
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="studyHours">Study Hours / Week</label>
+                  <input type="number" id="studyHours" min="0" max="60" step="0.5" value="10" required />
+                </div>
+                <div class="form-group">
+                  <label for="actualFinal">Actual Final (%) <span class="muted small">(Optional)</span></label>
+                  <input type="number" id="actualFinal" min="0" max="100" step="0.5" placeholder="Trains live model" />
+                </div>
+              </div>
+
+              <div class="live-preview" aria-live="polite">
+                <div>
+                  <span class="stat-label">Live Estimate</span>
+                  <div class="live-preview-score">
+                    <strong id="previewScore">&mdash;</strong>
+                    <span id="previewGrade" class="grade-chip">&mdash;</span>
+                  </div>
+                </div>
+                <div id="previewRisk" class="badge badge-low">Low Risk</div>
+              </div>
+
+              <p id="formError" class="form-error" role="alert" hidden></p>
+
+              <div class="form-actions">
+                <button type="submit" id="saveBtn" class="btn btn-primary">Add Student</button>
+                <button type="button" id="cancelEditBtn" class="btn btn-secondary" hidden>Cancel Edit</button>
+              </div>
+            </form>
+          </section>
+
+          <!-- Student Records Table -->
+          <section class="card" aria-labelledby="tableHeading">
+            <div class="table-toolbar">
+              <div>
+                <h2 id="tableHeading">Student Records</h2>
+                <p class="muted small">Click <strong>Details</strong> for breakdown, risk reasons, and study plan.</p>
+              </div>
+
+              <div class="toolbar-controls">
+                <input type="search" id="searchInput" placeholder="Search name, roll no, subject..." aria-label="Search students" />
+                <select id="riskFilter" aria-label="Filter by risk level">
+                  <option value="all">All Risk Levels</option>
+                  <option value="Low Risk">Low Risk</option>
+                  <option value="Medium Risk">Medium Risk</option>
+                  <option value="High Risk">High Risk</option>
+                </select>
               </div>
             </div>
-            <div id="previewRisk" class="badge badge-low">Low Risk</div>
-          </div>
 
-          <p id="formError" class="form-error" role="alert" hidden></p>
-
-          <div class="form-actions">
-            <button type="submit" id="saveBtn" class="btn btn-primary">Add Student</button>
-            <button type="button" id="cancelEditBtn" class="btn btn-secondary" hidden>Cancel Edit</button>
-          </div>
-        </form>
-      </section>
-
-      <!-- Right: Real-Time What-If Predictor -->
-      <section class="card" aria-labelledby="simHeading">
-        <div class="card-header">
-          <h2 id="simHeading">What-If Score Simulator</h2>
-          <span id="simModePill" class="pill pill-info">Baseline Model</span>
-        </div>
-
-        <p class="muted small mb-sm">
-          Adjust the sliders to preview how attendance, scores, and study hours change the estimated final grade in real time.
-        </p>
-
-        <div class="slider-list">
-          <label class="slider-item">
-            <span>Attendance <strong id="simAttendanceVal">80%</strong></span>
-            <input type="range" id="simAttendance" min="0" max="100" value="80" />
-          </label>
-          <label class="slider-item">
-            <span>Assignments <strong id="simAssignmentVal">75%</strong></span>
-            <input type="range" id="simAssignment" min="0" max="100" value="75" />
-          </label>
-          <label class="slider-item">
-            <span>Quizzes <strong id="simQuizVal">72%</strong></span>
-            <input type="range" id="simQuiz" min="0" max="100" value="72" />
-          </label>
-          <label class="slider-item">
-            <span>Midterm <strong id="simMidtermVal">70%</strong></span>
-            <input type="range" id="simMidterm" min="0" max="100" value="70" />
-          </label>
-          <label class="slider-item">
-            <span>Study Hours / Week <strong id="simHoursVal">10 hrs</strong></span>
-            <input type="range" id="simHours" min="0" max="40" step="1" value="10" />
-          </label>
-        </div>
-
-        <div class="sim-output">
-          <div class="sim-score-box">
-            <span class="stat-label">Estimated Final</span>
-            <strong id="simScore" class="sim-score">0%</strong>
-            <span id="simGrade" class="grade-chip">B</span>
-          </div>
-          <div class="sim-meta">
-            <div>
-              <span class="stat-label">Risk Status</span>
-              <div id="simRisk" class="badge badge-low">Low Risk</div>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Roll No</th>
+                    <th>Name</th>
+                    <th>Subject</th>
+                    <th>Att.</th>
+                    <th>Final / Est.</th>
+                    <th>Group</th>
+                    <th>Risk</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="studentTableBody"></tbody>
+              </table>
             </div>
-            <p id="simTip" class="small muted mt-xs"></p>
-          </div>
-        </div>
-      </section>
-    </div>
 
-    <!-- Student Records Table -->
-    <section class="card" aria-labelledby="tableHeading">
-      <div class="table-toolbar">
+            <div id="emptyState" class="empty-state">
+              <strong id="emptyTitle">No student records yet</strong>
+              <p id="emptyDesc" class="muted small">Use the form to add your first student. Live stats, groups, and assistant updates happen immediately.</p>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- TAB 2: SUBJECTS & TEACHERS -->
+      <div id="teacherSubjectsTab" class="tab-panel" hidden>
+        <div class="workspace-grid">
+          <section class="card" aria-labelledby="subjectFormHeading">
+            <div class="card-header">
+              <h2 id="subjectFormHeading">Add Subject &amp; Teacher</h2>
+              <span class="pill pill-info">Course Management</span>
+            </div>
+
+            <form id="subjectForm" novalidate>
+              <input type="hidden" id="subjectId" />
+
+              <div class="form-group mb-sm">
+                <label for="subjectName">Subject Name</label>
+                <input type="text" id="subjectName" placeholder="e.g. Artificial Intelligence" required />
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="subjectCode">Subject Code</label>
+                  <input type="text" id="subjectCode" placeholder="e.g. CS-401" required />
+                </div>
+                <div class="form-group">
+                  <label for="subjectCredits">Credit Hours</label>
+                  <input type="number" id="subjectCredits" min="1" max="6" value="3" required />
+                </div>
+              </div>
+
+              <div class="form-group mb-sm">
+                <label for="subjectTeacher">Assigned Teacher Name</label>
+                <input type="text" id="subjectTeacher" placeholder="e.g. Dr. Sana Ahmed" required />
+              </div>
+
+              <p id="subjectError" class="form-error" role="alert" hidden></p>
+
+              <div class="form-actions">
+                <button type="submit" id="saveSubjectBtn" class="btn btn-primary">Add Subject</button>
+                <button type="button" id="cancelSubjectEditBtn" class="btn btn-secondary" hidden>Cancel Edit</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="card" aria-labelledby="subjectsTableHeading">
+            <div class="card-header">
+              <h2 id="subjectsTableHeading">Assigned Subjects &amp; Teachers</h2>
+              <span id="subjectCountPill" class="pill pill-info">0 Subjects</span>
+            </div>
+
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Code</th>
+                    <th>Subject</th>
+                    <th>Teacher</th>
+                    <th>Credits</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="subjectsTableBody"></tbody>
+              </table>
+            </div>
+
+            <div id="subjectsEmptyState" class="empty-state">
+              <strong>No subjects added yet</strong>
+              <p class="muted small">Add subjects along with their assigned teacher. They automatically appear in the student form and Student Portal.</p>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- TAB 3: ANALYTICS & GROUPS -->
+      <div id="teacherAnalyticsTab" class="tab-panel" hidden>
+        <div class="workspace-grid">
+          <section class="card" aria-labelledby="clusterHeading">
+            <div class="card-header">
+              <h2 id="clusterHeading">Performance Groups</h2>
+              <span class="pill pill-info">Auto-Grouped (k = 3)</span>
+            </div>
+            <p class="muted small mb-sm">
+              Students are grouped automatically into 3 tiers based on attendance, assessments, and study hours.
+            </p>
+            <div id="clusterContainer" class="cluster-grid"></div>
+
+            <div class="model-summary">
+              <div class="model-summary-head">
+                <h3>Prediction Model Weights</h3>
+                <span id="modelStatusTag" class="small muted"></span>
+              </div>
+              <p id="modelWeightsText" class="muted small"></p>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="simHeading">
+            <div class="card-header">
+              <h2 id="simHeading">What-If Score Simulator</h2>
+              <span id="simModePill" class="pill pill-info">Baseline Model</span>
+            </div>
+
+            <p class="muted small mb-sm">
+              Move sliders to test how attendance, marks, and study time affect the estimated final grade.
+            </p>
+
+            <div class="slider-list">
+              <label class="slider-item">
+                <span>Attendance <strong id="simAttendanceVal">80%</strong></span>
+                <input type="range" id="simAttendance" min="0" max="100" value="80" />
+              </label>
+              <label class="slider-item">
+                <span>Assignments <strong id="simAssignmentVal">75%</strong></span>
+                <input type="range" id="simAssignment" min="0" max="100" value="75" />
+              </label>
+              <label class="slider-item">
+                <span>Quizzes <strong id="simQuizVal">72%</strong></span>
+                <input type="range" id="simQuiz" min="0" max="100" value="72" />
+              </label>
+              <label class="slider-item">
+                <span>Midterm <strong id="simMidtermVal">70%</strong></span>
+                <input type="range" id="simMidterm" min="0" max="100" value="70" />
+              </label>
+              <label class="slider-item">
+                <span>Study Hours / Week <strong id="simHoursVal">10 hrs</strong></span>
+                <input type="range" id="simHours" min="0" max="40" step="1" value="10" />
+              </label>
+            </div>
+
+            <div class="sim-output">
+              <div class="sim-score-box">
+                <span class="stat-label">Estimated Final</span>
+                <strong id="simScore" class="sim-score">0%</strong>
+                <span id="simGrade" class="grade-chip">B</span>
+              </div>
+              <div class="sim-meta">
+                <div>
+                  <span class="stat-label">Risk Status</span>
+                  <div id="simRisk" class="badge badge-low">Low Risk</div>
+                </div>
+                <p id="simTip" class="small muted mt-xs"></p>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- TAB 4: TEACHER SMART ASSISTANT -->
+      <div id="teacherAssistantTab" class="tab-panel" hidden>
+        <section class="card card-narrow" aria-labelledby="chatHeading">
+          <div class="card-header">
+            <h2 id="chatHeading">Class Smart Assistant</h2>
+            <span class="pill pill-info">Live Data Q&amp;A</span>
+          </div>
+
+          <div id="chatLog" class="chat-log" aria-live="polite"></div>
+
+          <div class="quick-prompts">
+            <button type="button" class="chip-btn" data-query="Who is at risk?">At risk?</button>
+            <button type="button" class="chip-btn" data-query="Top student?">Top student?</button>
+            <button type="button" class="chip-btn" data-query="Lowest student?">Lowest?</button>
+            <button type="button" class="chip-btn" data-query="Pass fail status">Pass/Fail</button>
+            <button type="button" class="chip-btn" data-query="Class average?">Class avg</button>
+            <button type="button" class="chip-btn" data-query="List subjects">Subjects &amp; Teachers</button>
+            <button type="button" class="chip-btn" data-query="Model status">Model status</button>
+          </div>
+
+          <form id="chatForm" class="chat-form">
+            <input type="text" id="chatInput" placeholder="Ask about students, subjects, teachers, risk, or type a name..." autocomplete="off" />
+            <button type="submit" class="btn btn-primary">Ask</button>
+          </form>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p>Student Management System &middot; Teacher Portal &middot; Real-time records, subjects &amp; performance analytics</p>
+      </div>
+    </footer>
+  </div>
+
+  <!-- =========================================================
+       VIEW 4: STUDENT DASHBOARD
+       ========================================================= -->
+  <div id="studentView" class="app-shell" hidden>
+    <header class="site-header site-header-student">
+      <div class="container header-inner">
         <div>
-          <h2 id="tableHeading">Student Records</h2>
-          <p class="muted small">Click <strong>Details</strong> on any record to view full analysis and study plan.</p>
-        </div>
-
-        <div class="toolbar-controls">
-          <input type="search" id="searchInput" placeholder="Search name, roll no, or semester..." aria-label="Search students" />
-          <select id="riskFilter" aria-label="Filter by risk level">
-            <option value="all">All Risk Levels</option>
-            <option value="Low Risk">Low Risk</option>
-            <option value="Medium Risk">Medium Risk</option>
-            <option value="High Risk">High Risk</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="table-wrapper">
-        <table>
-          <thead>
-            <tr>
-              <th>Roll No</th>
-              <th>Name</th>
-              <th>Sem</th>
-              <th>Att.</th>
-              <th>Assign.</th>
-              <th>Quiz</th>
-              <th>Mid</th>
-              <th>Hrs/Wk</th>
-              <th>Final / Est.</th>
-              <th>Group</th>
-              <th>Risk</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="studentTableBody"></tbody>
-        </table>
-      </div>
-      <div id="emptyState" class="empty-state">
-        <strong id="emptyTitle">No student records yet</strong>
-        <p id="emptyDesc" class="muted small">Use the "Add New Student" form above to add your first real entry. Stats, groups, predictions, and assistant replies update automatically in real time.</p>
-      </div>
-    </section>
-
-    <!-- Bottom Two-Column: Performance Groups + Smart Assistant -->
-    <div class="workspace-grid">
-      <section class="card" aria-labelledby="clusterHeading">
-        <div class="card-header">
-          <h2 id="clusterHeading">Performance Groups</h2>
-          <span class="pill pill-info">Auto-Grouped (k = 3)</span>
-        </div>
-        <p class="muted small mb-sm">
-          Students are automatically grouped into 3 tiers based on their real attendance, marks, and study hours.
-        </p>
-        <div id="clusterContainer" class="cluster-grid"></div>
-
-        <div class="model-summary">
-          <div class="model-summary-head">
-            <h3>Prediction Model Weights</h3>
-            <span id="modelStatusTag" class="small muted"></span>
+          <div class="header-meta-row">
+            <span class="header-pill">Student Portal</span>
+            <span id="studentDemoBadge" class="header-pill header-pill-demo" hidden>Demo Mode</span>
           </div>
-          <p id="modelWeightsText" class="muted small"></p>
-        </div>
-      </section>
-
-      <section class="card" aria-labelledby="chatHeading">
-        <div class="card-header">
-          <h2 id="chatHeading">Smart Assistant</h2>
-          <span class="pill pill-info">Live Data Q&amp;A</span>
+          <h1 id="studentWelcomeName">Student Dashboard</h1>
+          <p id="studentWelcomeMeta" class="subtitle">Personal academic summary, subjects, teachers, and study plan</p>
         </div>
 
-        <div id="chatLog" class="chat-log" aria-live="polite"></div>
+        <div class="header-actions">
+          <button id="studentLogoutBtn" class="btn btn-outline" type="button">Logout</button>
+        </div>
+      </div>
 
-        <div class="quick-prompts">
-          <button type="button" class="chip-btn" data-query="Who is at risk?">At risk?</button>
-          <button type="button" class="chip-btn" data-query="Top student?">Top student?</button>
-          <button type="button" class="chip-btn" data-query="Lowest student?">Lowest?</button>
-          <button type="button" class="chip-btn" data-query="Pass fail status">Pass/Fail</button>
-          <button type="button" class="chip-btn" data-query="Class average?">Class avg</button>
-          <button type="button" class="chip-btn" data-query="Model status">Model status</button>
+      <nav class="container tab-nav" aria-label="Student dashboard navigation">
+        <button type="button" class="nav-tab active" data-student-tab="overview">My Overview</button>
+        <button type="button" class="nav-tab" data-student-tab="subjects">My Subjects</button>
+        <button type="button" class="nav-tab" data-student-tab="calculator">Grade Calculator</button>
+        <button type="button" class="nav-tab" data-student-tab="assistant">Study Assistant</button>
+      </nav>
+    </header>
+
+    <main class="container main-content">
+      <!-- STUDENT TAB 1: OVERVIEW -->
+      <div id="studentOverviewTab" class="tab-panel">
+        <section class="stats-grid" aria-label="Personal academic overview">
+          <article class="stat-card">
+            <span class="stat-label">My Score</span>
+            <strong id="stuStatScore" class="stat-value">&mdash;</strong>
+            <span id="stuStatScoreNote" class="stat-note">Waiting for teacher record</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">My Grade</span>
+            <strong id="stuStatGrade" class="stat-value">&mdash;</strong>
+            <span class="stat-note">Current standing</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Attendance</span>
+            <strong id="stuStatAttendance" class="stat-value">&mdash;</strong>
+            <span class="stat-note">Minimum target: 75%</span>
+          </article>
+          <article class="stat-card stat-card-alert">
+            <span class="stat-label">Risk Status</span>
+            <strong id="stuStatRisk" class="stat-value stat-value-sm">&mdash;</strong>
+            <span class="stat-note">Real-time indicator</span>
+          </article>
+        </section>
+
+        <div id="studentNoRecordNotice" class="info-banner mt-md" hidden>
+          <strong>Your academic record has not been entered by a teacher yet.</strong>
+          <p class="small muted">Once a teacher adds a record matching your Roll Number, your real grades, breakdown, and study plan will appear here automatically. Meanwhile, you can use <strong>Grade Calculator</strong> and check <strong>My Subjects</strong>.</p>
         </div>
 
-        <form id="chatForm" class="chat-form">
-          <input type="text" id="chatInput" placeholder="Ask about your entries, risk, grades, or type a name..." autocomplete="off" />
-          <button type="submit" class="btn btn-primary">Ask</button>
-        </form>
-      </section>
-    </div>
-  </main>
+        <div id="studentDetailGrid" class="workspace-grid mt-md" hidden>
+          <section class="card">
+            <h2>My Metric Breakdown</h2>
+            <p class="muted small mb-sm">Your current performance across attendance and assessments.</p>
+            <div id="stuBars" class="bars-list"></div>
+          </section>
 
-  <!-- Student Insight Modal -->
+          <section class="card">
+            <h2>Risk Analysis &amp; Study Plan</h2>
+            <h3 class="mt-xs">Key Factors</h3>
+            <ul id="stuReasons" class="clean-list mb-sm"></ul>
+            <h3>Recommended Next Steps</h3>
+            <ul id="stuTips" class="clean-list tips-list"></ul>
+          </section>
+        </div>
+      </div>
+
+      <!-- STUDENT TAB 2: MY SUBJECTS -->
+      <div id="studentSubjectsTab" class="tab-panel" hidden>
+        <section class="card">
+          <div class="card-header">
+            <h2>My Subjects &amp; Teachers</h2>
+            <span id="stuSubjectsCount" class="pill pill-info">0 Subjects</span>
+          </div>
+          <div id="stuSubjectsGrid" class="subject-card-grid"></div>
+          <div id="stuSubjectsEmpty" class="empty-state">
+            <strong>No subjects assigned yet</strong>
+            <p class="muted small">Subjects and their teachers added in the Teacher Portal will appear here automatically.</p>
+          </div>
+        </section>
+      </div>
+
+      <!-- STUDENT TAB 3: GRADE CALCULATOR -->
+      <div id="studentCalculatorTab" class="tab-panel" hidden>
+        <section class="card card-narrow">
+          <div class="card-header">
+            <h2>Personal Grade Calculator</h2>
+            <span class="pill pill-info">Real-Time Estimate</span>
+          </div>
+          <p class="muted small mb-sm">Plan your target final grade by adjusting attendance, assessments, and weekly study hours.</p>
+
+          <div class="slider-list">
+            <label class="slider-item">
+              <span>Attendance <strong id="stuSimAttVal">80%</strong></span>
+              <input type="range" id="stuSimAtt" min="0" max="100" value="80" />
+            </label>
+            <label class="slider-item">
+              <span>Assignments <strong id="stuSimAssignVal">75%</strong></span>
+              <input type="range" id="stuSimAssign" min="0" max="100" value="75" />
+            </label>
+            <label class="slider-item">
+              <span>Quizzes <strong id="stuSimQuizVal">72%</strong></span>
+              <input type="range" id="stuSimQuiz" min="0" max="100" value="72" />
+            </label>
+            <label class="slider-item">
+              <span>Midterm <strong id="stuSimMidVal">70%</strong></span>
+              <input type="range" id="stuSimMid" min="0" max="100" value="70" />
+            </label>
+            <label class="slider-item">
+              <span>Study Hours / Week <strong id="stuSimHoursVal">10 hrs</strong></span>
+              <input type="range" id="stuSimHours" min="0" max="40" step="1" value="10" />
+            </label>
+          </div>
+
+          <div class="sim-output">
+            <div class="sim-score-box">
+              <span class="stat-label">Target Final</span>
+              <strong id="stuSimScore" class="sim-score">0%</strong>
+              <span id="stuSimGrade" class="grade-chip">B</span>
+            </div>
+            <div class="sim-meta">
+              <div>
+                <span class="stat-label">Projected Status</span>
+                <div id="stuSimRisk" class="badge badge-low">Low Risk</div>
+              </div>
+              <p id="stuSimTip" class="small muted mt-xs"></p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- STUDENT TAB 4: STUDY ASSISTANT -->
+      <div id="studentAssistantTab" class="tab-panel" hidden>
+        <section class="card card-narrow">
+          <div class="card-header">
+            <h2>My Study Assistant</h2>
+            <span class="pill pill-info">Personal View</span>
+          </div>
+
+          <div id="stuChatLog" class="chat-log" aria-live="polite"></div>
+
+          <div class="quick-prompts">
+            <button type="button" class="chip-btn stu-chip-btn" data-query="My score and grade?">My score?</button>
+            <button type="button" class="chip-btn stu-chip-btn" data-query="My risk status?">Risk status?</button>
+            <button type="button" class="chip-btn stu-chip-btn" data-query="My attendance?">Attendance?</button>
+            <button type="button" class="chip-btn stu-chip-btn" data-query="Study plan">Study plan</button>
+            <button type="button" class="chip-btn stu-chip-btn" data-query="My subjects and teachers">Subjects &amp; Teachers</button>
+          </div>
+
+          <form id="stuChatForm" class="chat-form">
+            <input type="text" id="stuChatInput" placeholder="Ask about your score, attendance, subjects, or study plan..." autocomplete="off" />
+            <button type="submit" class="btn btn-primary">Ask</button>
+          </form>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p>Student Management System &middot; Student Portal &middot; Privacy-scoped personal view</p>
+      </div>
+    </footer>
+  </div>
+
+  <!-- =========================================================
+       TEACHER: STUDENT DETAIL MODAL
+       ========================================================= -->
   <div id="insightModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
     <div class="modal-card">
       <div class="modal-header">
@@ -322,12 +728,6 @@
 
   <!-- Smooth Toast Notification -->
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-
-  <footer class="site-footer">
-    <div class="container">
-      <p>Student Management System &middot; Real-time records, analytics &amp; performance assistant</p>
-    </div>
-  </footer>
 
   <script src="js/data.js"></script>
   <script src="js/ai-engine.js"></script>
